@@ -189,6 +189,7 @@ jobs:
           VITE_TENANT_ID: ${{ vars.VITE_TENANT_ID }}
           VITE_SPA_CLIENT_ID: ${{ vars.VITE_SPA_CLIENT_ID }}
           VITE_API_SCOPE: ${{ vars.VITE_API_SCOPE }}
+          VITE_GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID }}
         run: |
           npm ci
           npm run build

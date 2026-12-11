@@ -23,6 +23,11 @@ describe("DataVault frontend", () => {
     expect(cfg.apiScope).toBe("");
   });
 
+  it("reads the public GA4 measurement ID from build configuration", () => {
+    const cfg = loadPublicConfig({ VITE_GA_MEASUREMENT_ID: "G-TEST1234" });
+    expect(cfg.gaMeasurementId).toBe("G-TEST1234");
+  });
+
   it("keeps the dashboard behind authentication", () => {
     const container = document.createElement("div");
     const root = createRoot(container);
