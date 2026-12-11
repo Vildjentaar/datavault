@@ -1,0 +1,54 @@
+# Environment & Diagnostic Logs
+*.log
+logs/
+
+# Secrets & Local Settings (allow sanitized examples only)
+.env
+.env.*
+!.env.example
+local.settings.json
+!backend/local.settings.json.example
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Deployment Packages & Build Outputs
+*.zip
+dist/
+build/
+.azure/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node.js / Frontend
+node_modules/
+.vite/
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db
