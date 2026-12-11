@@ -27,3 +27,27 @@ variable "resource_group_name" {
   type        = string
   default     = "rg-datavault-prod-app"
 }
+
+variable "aws_region" {
+  description = "AWS region of the Phase 04 data layer."
+  type        = string
+  default     = "eu-north-1"
+}
+
+variable "aws_s3_bucket_name" {
+  description = "Private S3 upload bucket exported by the Phase 04 AWS stack."
+  type        = string
+  default     = "datavault-prod-data-879145756466"
+}
+
+variable "aws_dynamodb_table_name" {
+  description = "DynamoDB dataset table exported by the Phase 04 AWS stack."
+  type        = string
+  default     = "datavault-prod-datasets"
+}
+
+variable "deploy_principal_id" {
+  description = "Principal ID of the GitHub deploy managed identity, used to grant data-plane upload access for static and Function package deployment."
+  type        = string
+  default     = null
+}

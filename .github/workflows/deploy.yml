@@ -161,6 +161,51 @@ jobs:
         run: |
           terraform -chdir=infra/azure plan -input=false -no-color -out=tfplan \
             -var="azure_location=${{ vars.AZURE_LOCATION || 'swedencentral' }}" \
-            -var="resource_group_name=${{ vars.AZURE_APP_RESOURCE_GROUP || 'rg-datavault-prod-app' }}"
+            -var="resource_group_name=${{ vars.AZURE_APP_RESOURCE_GROUP || 'rg-datavault-prod-app' }}" \
+            -var="deploy_principal_id=${{ vars.AZURE_OIDC_DEPLOY_PRINCIPAL_ID }}"
           terraform -chdir=infra/azure apply -input=false -no-color -auto-approve tfplan
           rm -f infra/azure/tfplan
+
+      - name: Read Azure deployment outputs
+        id: azure_outputs
+        run: |
+          echo "static_website_url=$(terraform -chdir=infra/azure output -raw static_website_url)" >> "$GITHUB_OUTPUT"
+          echo "static_storage_account=$(terraform -chdir=infra/azure output -raw static_website_storage_account_name)" >> "$GITHUB_OUTPUT"
+          echo "function_app_name=$(terraform -chdir=infra/azure output -raw function_app_name)" >> "$GITHUB_OUTPUT"
+          echo "function_hostname=$(terraform -chdir=infra/azure output -raw function_app_hostname)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload static website placeholder
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if az storage blob upload-batch \
+              --account-name "${{ steps.azure_outputs.outputs.static_storage_account }}" \
+              --destination '$web' --source site --auth-mode login --overwrite; then
+              exit 0
+            fi
+            echo "Static upload attempt ${attempt} failed; retrying in 20s (RBAC propagation)."
+            sleep 20
+          done
+          exit 1
+
+      - name: Deploy Function App package
+        uses: Azure/functions-action@c27ade7ab0db7a7005f1ee0c6aed9fae27ca4249 # v1
+        with:
+          app-name: ${{ steps.azure_outputs.outputs.function_app_name }}
+          package: backend
+          remote-build: true
+
+      - name: Smoke test static website and health endpoint
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            site_code=$(curl -s -o site.html -w "%{http_code}" "${{ steps.azure_outputs.outputs.static_website_url }}" || true)
+            health_code=$(curl -s -o health.json -w "%{http_code}" "https://${{ steps.azure_outputs.outputs.function_hostname }}/api/health" || true)
+            if [ "$site_code" = "200" ] && [ "$health_code" = "200" ] && grep -q "DataVault" site.html; then
+              cat health.json
+              exit 0
+            fi
+            echo "Smoke test attempt ${attempt}: site=${site_code} health=${health_code}; retrying in 15s."
+            sleep 15
+          done
+          echo "Static response:"; cat site.html || true
+          echo "Health response:"; cat health.json || true
+          exit 1
