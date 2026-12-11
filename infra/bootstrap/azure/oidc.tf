@@ -67,6 +67,30 @@ resource "azurerm_role_assignment" "github_plan_tfstate_container" {
   principal_id         = azurerm_user_assigned_identity.github_plan.principal_id
 }
 
+# Function App app-settings refresh needs `config/list/action`, which the built-in Reader role lacks.
+# Keep the plan identity read-only by granting only the required Web configuration reads.
+resource "azurerm_role_definition" "github_plan_web_config_reader" {
+  name        = "DataVault GitHub Plan Web Config Reader"
+  scope       = azurerm_resource_group.app.id
+  description = "Read-only Function App configuration access required by Terraform plan refresh."
+
+  permissions {
+    actions = [
+      "Microsoft.Web/sites/config/read",
+      "Microsoft.Web/sites/config/list/action",
+    ]
+    not_actions = []
+  }
+
+  assignable_scopes = [azurerm_resource_group.app.id]
+}
+
+resource "azurerm_role_assignment" "github_plan_web_config_reader" {
+  scope              = azurerm_resource_group.app.id
+  role_definition_id = azurerm_role_definition.github_plan_web_config_reader.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.github_plan.principal_id
+}
+
 # ---------------------------------------------------------------------------
 # 2. Project-Scoped Deploy Workload Identity (strictly main or production env)
 # ---------------------------------------------------------------------------
