@@ -7,7 +7,15 @@ Multi-cloud dataset management application built on **Azure** (React SPA static 
 Initialized from [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf).  
 Progress is tracked against the authoritative [condensed six-phase plan](./DataVault_Implementation_Plan_Condensed.pdf) (Revision 2.0) in [TASKS.md](./TASKS.md), with the detailed 12-phase checklist as its decomposition.
 
-Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler.
+Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler. Phase 05 (Azure application infrastructure) is deployed: static website hosting, a Flex Consumption Python API with a user-assigned managed identity, and an RBAC Key Vault. The AWS runtime credential lives only in Key Vault.
+
+### Runtime credential (operator task)
+
+The Function App reads `aws-runtime-credentials` from Key Vault through its managed identity. To rotate it:
+
+1. Sign in with an identity holding `Key Vault Secrets Officer` on the vault (assign locally; CI is ABAC-limited to `Key Vault Secrets User`).
+2. Create an access key for `datavault-prod-app-api` and pass the JSON (`AccessKeyId`, `SecretAccessKey`) to the Azure SDK's `SecretClient.set_secret` over stdin. Never use command arguments, temp files, logs, GitHub or Terraform.
+3. Delete the new access key if insertion fails, then verify `GET /api/health?deep=1` returns `keyVault: ok` and `aws: ok`.
 
 ## Repository Layout
 
