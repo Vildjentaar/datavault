@@ -76,6 +76,50 @@ Lockfiles: `frontend/package-lock.json`, `infra/*/.terraform.lock.hcl`, `require
 - AWS data-layer/Lambda deployment: [run 48800521441](https://github.com/Vildjentaar/datavault/actions/runs/48800521441)
 - Negative OIDC trust test (non-`main` branch rejected by AWS and Azure): [run 48795666800](https://github.com/Vildjentaar/datavault/actions/runs/48795666800)
 
+## Assessment Matrix (Phase 11)
+
+| # | Component | Implementation | Verification | Evidence |
+| :-- | :--- | :--- | :--- | :--- |
+| 1 | Multi-cloud integration | Azure Functions API + AWS S3/DynamoDB/Lambda | **Live** | Phase 06 live harness; Phase 07 token workflow; TASKS 6.06/7.06 |
+| 2 | Web frontend | React/Vite/MSAL hash views | **Partial** | HTTPS site `200`; interactive browser workflow outstanding (Phase 08 gate) |
+| 3 | Backend API | Five dataset endpoints + health | **Automated + live (API)** | 48 Python tests; live authenticated upload/list/detail/download/delete; browser UI outstanding |
+| 4 | Database | DynamoDB `owner_id`/`dataset_id` | **Live** | `PENDING` → `READY`/`FAILED`, download and deletion verified in Phases 04–07 |
+| 5 | Event processing | S3 `ObjectCreated` → Lambda conditional update | **Live** | Real S3 upload invoked Lambda; duplicate/post-delete events safe |
+| 6 | Private object storage | S3 Block Public Access 4/4, SSE-S3, TLS-only | **Live** | Anonymous GET `403`; bucket configuration inspected |
+| 7 | Secrets management | Key Vault RBAC + Function managed identity | **Live** | Deep health returned `keyVault: ok` / `aws: ok`; no key material in state or GitHub |
+| 8 | Authentication & authorization | Entra JWT validation, `tid:oid` ownership | **Partial** | 12 token-validation tests + live single-user token; live cross-user isolation outstanding |
+| 9 | GA4 analytics | Consented `gtag.js`, `dataset_uploaded` | **Partial** | 20 frontend tests; property/Realtime evidence outstanding (Phase 09 gate) |
+| 10 | Terraform + remote state | S3/Azure Blob backends; app and identity stacks | **Live** | AWS, Azure and identity plans report no changes; state private/encrypted/versioned |
+| 11 | GitHub Actions + OIDC | Two workflows: PR plans, main deploy | **Live** | Runs 48851846676, 48871024502; negative OIDC run 48795666800 |
+
+**Cost and submission:** AWS Cost Explorer reports USD 0 actual cost with two USD 5 budgets. Azure subscription cost could not be read (Cost Management returned `429`), and no Azure budget was returned by the API, so Azure actuals must be checked by the operator. The USD 30 limit is therefore **not yet confirmed** for Azure.
+
+## Operator Verification Checklist
+
+Complete this in a private browser window unless noted.
+
+1. **GA4 setup:** Create the **DataVault** property and a web stream for `https://stdatavaultwebca7926.z1.web.core.windows.net/`. Disable Enhanced Measurement (especially page changes). Set repository variable `VITE_GA_MEASUREMENT_ID=G-...` and run `gh workflow run deploy.yml`.
+2. **Interactive sign-in:** Open the site and sign in with a permitted Entra account, granting consent if prompted. *Accept:* the dashboard appears; after sign-out it is no longer accessible.
+3. **Valid upload:** Upload `tests/fixtures/valid_demo.csv`. *Accept:* the dataset appears and the detail view becomes `READY` with **3 rows, 3 columns**, `age` **33.33%**, `department` **0%**, `gpa` **33.33%** missing.
+4. **Download:** Click Download. *Accept:* the saved file is byte-identical to the fixture (`certutil -hashfile <file> SHA256` or `fc /b`).
+5. **Delete:** Confirm deletion. *Accept:* the record disappears from the list and its detail is no longer available.
+6. **Invalid uploads:** Upload `tests/fixtures/malformed.csv`. *Accept:* the detail shows `FAILED` with a sanitized message. Synchronous rejects (empty file, >5 MiB, >100 columns, >100,000 rows) show an API error and create no dataset.
+7. **GA4 consent + Realtime:** Choose **Allow analytics**, upload another valid CSV, and open GA4 Realtime. *Accept:* exactly one `dataset_uploaded` event with `file_type=csv` and a coarse `size_bucket`. Reject an upload and confirm no additional success event.
+8. **Payload inspection:** In DevTools → Network, inspect the Google Analytics request parameters. *Accept:* no filename, dataset/owner ID, email, bearer token, presigned URL, CSV content or profile. Specifically confirm automatically populated `page_location` (and any `dl`/`dp`) does **not** contain `#/datasets/<id>`; if it does, sanitize the GA4 page location before sign-off.
+9. **Cross-user isolation (if a second permitted account exists):** Keep user A's dataset. Sign in as user B and attempt detail, download and delete. *Accept:* all return `404`. Then sign back in as A and clean up. If no second account exists, record the limitation.
+10. **Cost:** Review Azure Cost Management and AWS Billing/Cost Explorer, including credits and forecast. *Accept:* actual plus projected spend stays below USD 30 and both USD 5 budget alerts are active. Record figures and screenshots.
+
+## Submission Readiness
+
+The README contains the architecture, deployment and configuration instructions, assessment evidence, manual exceptions and known limitations. Remaining blockers to recording the final demonstration are:
+
+- Interactive browser sign-in and the full browser dataset workflow.
+- GA4 property/stream configuration and Realtime evidence, including payload inspection for identifying fields.
+- Azure actual-cost evidence (and confirmation of the Azure budget).
+- Live cross-user isolation if a second permitted Entra account is available.
+
+No recording was created and no resources were destroyed in this phase.
+
 ## Repository Layout
 
 ```text
