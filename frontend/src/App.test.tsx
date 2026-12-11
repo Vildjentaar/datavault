@@ -8,7 +8,7 @@ beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-describe("DataVault frontend baseline", () => {
+describe("DataVault frontend", () => {
   it("enforces documented CSV limits", () => {
     expect(CSV_LIMITS.maxBytes).toBe(5 * 1024 * 1024);
     expect(CSV_LIMITS.maxColumns).toBe(100);
@@ -20,16 +20,18 @@ describe("DataVault frontend baseline", () => {
     expect(cfg.apiBaseUrl).toBe("/api");
     expect(cfg.tenantId).toBe("");
     expect(cfg.spaClientId).toBe("");
+    expect(cfg.apiScope).toBe("");
   });
 
-  it("renders application heading and limits summary", () => {
+  it("keeps the dashboard behind authentication", () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     act(() => {
       root.render(<App />);
     });
     expect(container.textContent).toContain("DataVault");
-    expect(container.textContent).toContain("5 MiB");
+    expect(container.textContent).toContain("Authentication is not configured for this build.");
+    expect(container.textContent).not.toContain("Datasets");
     act(() => {
       root.unmount();
     });
