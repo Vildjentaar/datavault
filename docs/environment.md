@@ -35,11 +35,11 @@
 ### AWS
 - **Access Mode:** Verified AWS account using an MFA-enabled privileged non-root identity (root access keys are never created or used).
 - **Account Plan:** Eligible AWS Free Tier / credit-backed account.
-- **Selected Primary Region:** `eu-central-1` (Frankfurt — supports S3, Lambda Python 3.12, DynamoDB, IAM, CloudWatch Logs; single-region deployment with S3 and Lambda co-located to avoid cross-region data transfer).
+- **Selected Primary Region:** `eu-north-1` (Stockholm — supports S3, Lambda Python 3.12, DynamoDB, IAM, CloudWatch Logs; single-region deployment with S3 and Lambda co-located to avoid cross-region data transfer).
 - **Security Checklist:**
   - [x] MFA enabled on root & bootstrap identities
   - [x] Privileged non-root IAM/SSO identity used for bootstrap (no root access keys)
-  - [x] Required services available in `eu-central-1` (S3, Lambda, DynamoDB, IAM, CloudWatch) + global AWS Budgets
+  - [x] Required services available in `eu-north-1` (S3, Lambda, DynamoDB, IAM, CloudWatch) + global AWS Budgets
 
 ---
 
@@ -77,9 +77,9 @@ Target usage profile: `< 1,000` synthetic CSV uploads (max `5 MiB` each, `< 1 GB
 | **Azure Functions (Flex Consumption, Python 3.12)** | `swedencentral` | Always-ready instances = `0`, low max instance cap, free grant (`250k` executions) | `$0.00` (within free grant) |
 | **Azure Key Vault (Standard)** | `swedencentral` | `1` secret (`aws-runtime-credentials`), cached in Function process memory, no Private Endpoint | `< $0.05` |
 | **Application Insights / Log Analytics** | `swedencentral` | Bounded logging + daily ingestion cap (`<= 5 GB/month` free allowance) | `$0.00` |
-| **AWS S3 (Private Data Bucket + TF State Bucket)** | `eu-central-1` | SSE-S3, short demo object lifecycle expiry, single region | `~$0.02 – $0.10` |
-| **AWS DynamoDB** | `eu-central-1` | Standard table class, `1 RCU / 1 WCU` provisioned (Always Free up to `25 RCU / 25 WCU` & `25 GB`) | `$0.00` (within Free Tier) |
-| **AWS Lambda + CloudWatch Logs** | `eu-central-1` | Python 3.12, bounded memory/timeout, short (`7-day`) log retention (`1M` reqs + `5 GB` logs Free Tier) | `$0.00` (within Free Tier) |
-| **Cross-Cloud Data Transfer (Azure ↔ AWS)** | `swedencentral` ↔ `eu-central-1` | `< 1 GB` demo traffic (`100 GB/month` outbound free tier allowance) | `$0.00 – $0.15` |
+| **AWS S3 (Private Data Bucket + TF State Bucket)** | `eu-north-1` | SSE-S3, short demo object lifecycle expiry, single region | `~$0.02 – $0.10` |
+| **AWS DynamoDB** | `eu-north-1` | Standard table class, `1 RCU / 1 WCU` provisioned (Always Free up to `25 RCU / 25 WCU` & `25 GB`) | `$0.00` (within Free Tier) |
+| **AWS Lambda + CloudWatch Logs** | `eu-north-1` | Python 3.12, bounded memory/timeout, short (`7-day`) log retention (`1M` reqs + `5 GB` logs Free Tier) | `$0.00` (within Free Tier) |
+| **Cross-Cloud Data Transfer (Azure ↔ AWS)** | `swedencentral` ↔ `eu-north-1` | `< 1 GB` demo traffic (`100 GB/month` outbound free tier allowance) | `$0.00 – $0.15` |
 | **AWS & Azure Budgets** | Global | `1` monthly cost budget per cloud (`50%` & `100%` thresholds) | `$0.00` |
 | **Total Estimated Envelope** | | **Hard Alert: USD 5/account · Course Cap: USD 30 total** | **`~$0.07 – $0.65 / month` (`$0.00` net with credits)** |

@@ -8,7 +8,7 @@ This document defines the remote state layout, OIDC trust boundaries, least-priv
 
 | Cloud | State Backend Resource | Security & Recovery Controls | Locking Mechanism | State Keys |
 | :--- | :--- | :--- | :--- | :--- |
-| **AWS (`eu-central-1`)** | S3 Bucket `datavault-prod-tfstate-<account_id>` | Block Public Access (`4/4`), `BucketOwnerEnforced`, `SSE-S3` (`AES256`), TLS-only bucket policy, Versioning enabled + `30-day` noncurrent version expiry | S3 native lockfile (`use_lockfile = true` → `*.tflock`) | `bootstrap/aws/terraform.tfstate`<br>`app/aws/terraform.tfstate` |
+| **AWS (`eu-north-1`)** | S3 Bucket `datavault-prod-tfstate-<account_id>` | Block Public Access (`4/4`), `BucketOwnerEnforced`, `SSE-S3` (`AES256`), TLS-only bucket policy, Versioning enabled + `30-day` noncurrent version expiry | S3 native lockfile (`use_lockfile = true` → `*.tflock`) | `bootstrap/aws/terraform.tfstate`<br>`app/aws/terraform.tfstate` |
 | **Azure (`swedencentral`)** | Storage Account `stdatavaulttf<sub_hash>` (`rg-datavault-prod-tfstate`), private container `tfstate` | `shared_access_key_enabled = false`, Entra RBAC (`use_azuread_auth = true`), `TLS1_2`, HTTPS-only, Versioning + `7-day` blob & container soft-delete | Azure Blob Lease | `bootstrap/azure/terraform.tfstate`<br>`identity/azure/terraform.tfstate`<br>`app/azure/terraform.tfstate` |
 
 ---
@@ -63,7 +63,7 @@ $AWS_BOUNDARY_ARN = terraform -chdir=infra/bootstrap/aws output -raw app_permiss
 @"
 bucket       = "$AWS_STATE_BUCKET"
 key          = "bootstrap/aws/terraform.tfstate"
-region       = "eu-central-1"
+region       = "eu-north-1"
 encrypt      = true
 use_lockfile = true
 "@ | Set-Content -Encoding UTF8 infra/bootstrap/aws/backend.hcl
@@ -128,7 +128,7 @@ Run in local PowerShell (using values printed from Steps A & B — all are publi
 
 ```powershell
 # AWS OIDC & Remote State Variables
-gh variable set AWS_REGION --body "eu-central-1"
+gh variable set AWS_REGION --body "eu-north-1"
 gh variable set AWS_TFSTATE_BUCKET --body "$AWS_STATE_BUCKET"
 gh variable set AWS_OIDC_PLAN_ROLE_ARN --body "$AWS_PLAN_ROLE"
 gh variable set AWS_OIDC_DEPLOY_ROLE_ARN --body "$AWS_DEPLOY_ROLE"
