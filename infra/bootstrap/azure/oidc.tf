@@ -1,7 +1,12 @@
 locals {
   github_repo_full = "${var.github_owner}/${var.github_repo}"
-  github_issuer    = "https://token.actions.githubusercontent.com"
-  azure_audience   = ["api://AzureADTokenExchange"]
+
+  # GitHub emits immutable IDs in the OIDC `sub` claim for repositories created
+  # after the immutable-identifier rollout, e.g.
+  #   repo:owner@1234567/repo@8901234:ref:refs/heads/main
+  github_subject_prefix = "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
+  github_issuer         = "https://token.actions.githubusercontent.com"
+  azure_audience        = ["api://AzureADTokenExchange"]
 
   # Built-in data-plane/service Role Definition GUIDs that the Deploy identity is allowed
   # to delegate inside rg-datavault-prod-app (prevents Owner/Contributor escalation):
@@ -31,7 +36,7 @@ resource "azurerm_federated_identity_credential" "github_plan_pr" {
   parent_id           = azurerm_user_assigned_identity.github_plan.id
   audience            = local.azure_audience
   issuer              = local.github_issuer
-  subject             = "repo:${local.github_repo_full}:pull_request"
+  subject             = "${local.github_subject_prefix}:pull_request"
 }
 
 resource "azurerm_federated_identity_credential" "github_plan_main" {
@@ -40,7 +45,7 @@ resource "azurerm_federated_identity_credential" "github_plan_main" {
   parent_id           = azurerm_user_assigned_identity.github_plan.id
   audience            = local.azure_audience
   issuer              = local.github_issuer
-  subject             = "repo:${local.github_repo_full}:ref:refs/heads/main"
+  subject             = "${local.github_subject_prefix}:ref:refs/heads/main"
 }
 
 resource "azurerm_role_assignment" "github_plan_app_reader" {
@@ -78,7 +83,7 @@ resource "azurerm_federated_identity_credential" "github_deploy_main" {
   parent_id           = azurerm_user_assigned_identity.github_deploy.id
   audience            = local.azure_audience
   issuer              = local.github_issuer
-  subject             = "repo:${local.github_repo_full}:ref:refs/heads/main"
+  subject             = "${local.github_subject_prefix}:ref:refs/heads/main"
 }
 
 resource "azurerm_federated_identity_credential" "github_deploy_production_env" {
@@ -87,7 +92,7 @@ resource "azurerm_federated_identity_credential" "github_deploy_production_env" 
   parent_id           = azurerm_user_assigned_identity.github_deploy.id
   audience            = local.azure_audience
   issuer              = local.github_issuer
-  subject             = "repo:${local.github_repo_full}:environment:production"
+  subject             = "${local.github_subject_prefix}:environment:production"
 }
 
 resource "azurerm_role_assignment" "github_deploy_app_contributor" {

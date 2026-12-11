@@ -1,5 +1,10 @@
 locals {
   github_repo_full = "${var.github_owner}/${var.github_repo}"
+
+  # GitHub emits immutable IDs in the OIDC `sub` claim for repositories created
+  # after the immutable-identifier rollout, e.g.
+  #   repo:owner@1234567/repo@8901234:ref:refs/heads/main
+  github_subject_prefix = "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
   github_oidc_provider_arn = (
     var.create_github_oidc_provider
     ? aws_iam_openid_connect_provider.github[0].arn
@@ -97,8 +102,8 @@ data "aws_iam_policy_document" "github_plan_trust" {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
       values = [
-        "repo:${local.github_repo_full}:pull_request",
-        "repo:${local.github_repo_full}:ref:refs/heads/main",
+        "${local.github_subject_prefix}:pull_request",
+        "${local.github_subject_prefix}:ref:refs/heads/main",
       ]
     }
   }
@@ -240,8 +245,8 @@ data "aws_iam_policy_document" "github_deploy_trust" {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
       values = [
-        "repo:${local.github_repo_full}:ref:refs/heads/main",
-        "repo:${local.github_repo_full}:environment:production",
+        "${local.github_subject_prefix}:ref:refs/heads/main",
+        "${local.github_subject_prefix}:environment:production",
       ]
     }
   }
