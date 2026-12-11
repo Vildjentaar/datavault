@@ -224,16 +224,18 @@ jobs:
           package: backend
           remote-build: false
 
-      - name: Smoke test static website and health endpoint
+      - name: Smoke test static website, health and auth boundary
         run: |
+          api_base="https://${{ steps.azure_outputs.outputs.function_hostname }}"
           for attempt in 1 2 3 4 5 6; do
-            site_code=$(curl -s -o site.html -w "%{http_code}" "${{ steps.azure_outputs.outputs.static_website_url }}" || true)
-            health_code=$(curl -s -o health.json -w "%{http_code}" "https://${{ steps.azure_outputs.outputs.function_hostname }}/api/health" || true)
-            if [ "$site_code" = "200" ] && [ "$health_code" = "200" ] && grep -q "DataVault" site.html; then
+            site_code=$(curl -s --max-time 30 -o site.html -w "%{http_code}" "${{ steps.azure_outputs.outputs.static_website_url }}" || true)
+            health_code=$(curl -s --max-time 30 -o health.json -w "%{http_code}" "${api_base}/api/health" || true)
+            unauth_code=$(curl -s --max-time 30 -o /dev/null -w "%{http_code}" "${api_base}/api/datasets" || true)
+            if [ "$site_code" = "200" ] && [ "$health_code" = "200" ] && [ "$unauth_code" = "401" ] && grep -q "DataVault" site.html; then
               cat health.json
               exit 0
             fi
-            echo "Smoke test attempt ${attempt}: site=${site_code} health=${health_code}; retrying in 15s."
+            echo "Smoke test attempt ${attempt}: site=${site_code} health=${health_code} unauth=${unauth_code}; retrying in 15s."
             sleep 15
           done
           echo "Static response:"; cat site.html || true
