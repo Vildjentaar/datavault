@@ -7,7 +7,7 @@ Multi-cloud dataset management application built on **Azure** (React SPA static 
 Initialized from [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf).  
 Progress is tracked against the authoritative [condensed six-phase plan](./DataVault_Implementation_Plan_Condensed.pdf) (Revision 2.0) in [TASKS.md](./TASKS.md), with the detailed 12-phase checklist as its decomposition.
 
-Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler. Phase 05 (Azure application infrastructure) is deployed: static website hosting, a Flex Consumption Python API with a user-assigned managed identity, and an RBAC Key Vault. The AWS runtime credential lives only in Key Vault.
+Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler. Phase 05 (Azure application infrastructure) is deployed: static website hosting, a Flex Consumption Python API with a user-assigned managed identity, and an RBAC Key Vault. The AWS runtime credential lives only in Key Vault. Phase 06 (backend REST API) is implemented: dataset upload/list/detail/download/delete with owner-scoped storage operations, a centralized identity boundary, and unit plus live integration coverage.
 
 ### Runtime credential (operator task)
 

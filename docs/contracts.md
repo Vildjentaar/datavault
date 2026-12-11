@@ -51,22 +51,27 @@
 
 ## 4. HTTP API Contract (Azure Functions)
 
+All dataset routes require a trusted identity from the centralized `identity.resolve_identity` boundary. In Phase 06 no Entra token validation exists yet, so every dataset route returns `401`; Phase 07 connects Microsoft Entra ID. `owner_id` is derived from that identity and never from request input. There is no test identity header or production bypass.
+
 | Endpoint | Auth Required | Success Status | Behavior |
 | :--- | :---: | :---: | :--- |
-| `GET /api/health` | No | `200` | Health status check (no secrets or cloud internals leaked) |
-| `POST /api/datasets` | Yes (`access_as_user`) | `202` | Multipart CSV upload; enforces 5 MiB & format checks; creates `PENDING` before `PutObject`; returns `{ dataset_id, status }` |
-| `GET /api/datasets` | Yes (`access_as_user`) | `200` | Paginated list of owner's dataset summaries |
-| `GET /api/datasets/{id}` | Yes (`access_as_user`) | `200` | Owner-scoped detail (`metadata`, `status`, `profile`); `404` if missing or foreign |
-| `GET /api/datasets/{id}/download` | Yes (`access_as_user`) | `200` | Returns short-lived (`~60s`) S3 presigned GET URL after ownership check |
-| `DELETE /api/datasets/{id}` | Yes (`access_as_user`) | `200` / `204` | Marks `DELETING`, deletes S3 object then DynamoDB record |
+| `GET /api/health` | No | `200` | Basic liveness `{status, service}` (the temporary deep AWS diagnostic was removed) |
+| `POST /api/datasets` | Yes | `202` | Multipart field `file`; 5 MiB / 100 columns / 100,000 rows; creates `PENDING` before S3 `PutObject`; returns `{ dataset_id, status }` |
+| `GET /api/datasets` | Yes | `200` | Owner `Query` (never `Scan`); `limit` 1–50 and `next_token`; returns `{ items, next_token }` |
+| `GET /api/datasets/{id}` | Yes | `200` | Owner-scoped metadata, status and profile; `404` if missing or foreign |
+| `GET /api/datasets/{id}/download` | Yes | `200` | 60-second S3 presigned GET after ownership and object check; returns `{ dataset_id, download_url, expires_in }` |
+| `DELETE /api/datasets/{id}` | Yes | `204` | Conditional `DELETING` → S3 delete → conditional DynamoDB delete; `404` when already gone |
 
 ### Standard Error Codes
-- `400` — Malformed input / invalid CSV
-- `401` — Missing, expired, or invalid Entra access token
+- `400` — Malformed input / invalid CSV / invalid pagination
+- `401` — Missing, expired, or invalid identity
 - `403` — Insufficient scope (`access_as_user` missing) or unauthorized client
-- `404` — Dataset unavailable (nonexistent or belongs to another `owner_id`)
+- `404` — Dataset unavailable (nonexistent, another owner, or object missing)
 - `413` — File exceeds `5 MiB` limit
 - `503` — Transient AWS/Azure dependency failure
+- `500` — Unexpected internal error (sanitized; no stack trace)
+
+Error bodies use `{ "error": "<code>", "message": "<sanitized text>" }`.
 
 ## 5. Configuration & IAM Boundaries
 
