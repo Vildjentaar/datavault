@@ -227,17 +227,34 @@ jobs:
       - name: Smoke test static website, health and auth boundary
         run: |
           api_base="https://${{ steps.azure_outputs.outputs.function_hostname }}"
+          site_ok=false
           for attempt in 1 2 3 4 5 6; do
             site_code=$(curl -s --max-time 30 -o site.html -w "%{http_code}" "${{ steps.azure_outputs.outputs.static_website_url }}" || true)
             health_code=$(curl -s --max-time 30 -o health.json -w "%{http_code}" "${api_base}/api/health" || true)
-            unauth_code=$(curl -s --max-time 30 -o /dev/null -w "%{http_code}" "${api_base}/api/datasets" || true)
-            if [ "$site_code" = "200" ] && [ "$health_code" = "200" ] && [ "$unauth_code" = "401" ] && grep -q "DataVault" site.html; then
+            if [ "$site_code" = "200" ] && [ "$health_code" = "200" ] && grep -q "DataVault" site.html; then
               cat health.json
-              exit 0
+              site_ok=true
+              break
             fi
-            echo "Smoke test attempt ${attempt}: site=${site_code} health=${health_code} unauth=${unauth_code}; retrying in 15s."
+            echo "Website/health attempt ${attempt}: site=${site_code} health=${health_code}; retrying in 15s."
             sleep 15
           done
-          echo "Static response:"; cat site.html || true
-          echo "Health response:"; cat health.json || true
+          if [ "$site_ok" != "true" ]; then
+            echo "Static response:"; cat site.html || true
+            echo "Health response:"; cat health.json || true
+            exit 1
+          fi
+
+          # Flex cold starts can return 429 for longer than a single request timeout.
+          unauth_code=""
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            unauth_code=$(curl -s --max-time 60 -o /dev/null -w "%{http_code}" "${api_base}/api/datasets" || true)
+            if [ "$unauth_code" = "401" ]; then
+              echo "Unauthenticated dataset access rejected with 401."
+              exit 0
+            fi
+            echo "Auth boundary attempt ${attempt}: unauth=${unauth_code}; retrying in 10s."
+            sleep 10
+          done
+          echo "Auth boundary check failed; last status: ${unauth_code}"
           exit 1
