@@ -38,6 +38,7 @@ build/
 
 # Python
 __pycache__/
+.python_packages/
 *.py[cod]
 *$py.class
 .venv/
