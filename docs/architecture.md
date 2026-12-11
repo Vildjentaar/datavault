@@ -30,7 +30,7 @@ CI/CD runs via **GitHub Actions with OIDC** (no static cloud access keys stored 
 | :--- | :--- | :--- |
 | **AWS Bootstrap** | `infra/bootstrap/aws/` | Account budget, encrypted S3 state bucket, GitHub OIDC provider, plan/deploy IAM roles |
 | **Azure Bootstrap** | `infra/bootstrap/azure/` | Account budget, private state storage container, Entra workload identities/federated credentials, scoped RBAC |
-| **Identity (if separated)** | `infra/identity/` *(if needed)* | Microsoft Entra API & SPA app registrations when Graph permissions require privileged operator run |
+| **Identity (operator-applied)** | `infra/identity/` | Microsoft Entra API & SPA app registrations, delegated scope, SPA redirect URIs, service principals |
 | **AWS Application** | `infra/aws/` | Private S3 bucket (SSE-S3, TLS-only, lifecycle), DynamoDB table, Lambda function, CloudWatch log group, Lambda IAM role & S3 invoke permission, S3 notification, restricted runtime IAM user/policy |
 | **Azure Application** | `infra/azure/` | Static website storage account, private Functions host/deployment storage, Flex Consumption plan & Python Function App, user-assigned managed identity, Key Vault, Application Insights, CORS, RBAC |
 

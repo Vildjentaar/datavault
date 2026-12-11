@@ -51,7 +51,7 @@
 
 ## 4. HTTP API Contract (Azure Functions)
 
-All dataset routes require a trusted identity from the centralized `identity.resolve_identity` boundary. In Phase 06 no Entra token validation exists yet, so every dataset route returns `401`; Phase 07 connects Microsoft Entra ID. `owner_id` is derived from that identity and never from request input. There is no test identity header or production bypass.
+All dataset routes require a validated Microsoft Entra access token carrying the delegated `access_as_user` scope. `owner_id` is derived exclusively from the validated immutable `tid` and `oid` claims and never from email, display name, request parameters, or client-supplied identity headers. `/api/health` remains anonymous. There is no test identity header or production bypass.
 
 | Endpoint | Auth Required | Success Status | Behavior |
 | :--- | :---: | :---: | :--- |
@@ -64,8 +64,8 @@ All dataset routes require a trusted identity from the centralized `identity.res
 
 ### Standard Error Codes
 - `400` — Malformed input / invalid CSV / invalid pagination
-- `401` — Missing, expired, or invalid identity
-- `403` — Insufficient scope (`access_as_user` missing) or unauthorized client
+- `401` — Missing, expired, unsigned, or invalid access token (signature, issuer, tenant, audience, lifetime, or user identifier)
+- `403` — Valid token lacking the required `access_as_user` delegated scope
 - `404` — Dataset unavailable (nonexistent, another owner, or object missing)
 - `413` — File exceeds `5 MiB` limit
 - `503` — Transient AWS/Azure dependency failure
@@ -76,6 +76,7 @@ Error bodies use `{ "error": "<code>", "message": "<sanitized text>" }`.
 ## 5. Configuration & IAM Boundaries
 
 - **Public Frontend Build Settings:** `VITE_API_BASE_URL`, `VITE_TENANT_ID`, `VITE_SPA_CLIENT_ID`, `VITE_API_SCOPE`, `VITE_GA_MEASUREMENT_ID`.
+- **Entra Registrations:** `datavault-api` (v2 access tokens, delegated `access_as_user`, no client secret) and `datavault-spa` (SPA redirect URIs, authorization code + PKCE, no client secret), managed in `infra/identity/`.
 - **Azure Function Nonsecret App Settings:** Key Vault URI, AWS region, S3 bucket name, DynamoDB table name, Entra tenant/API client ID.
 - **Private Runtime Secrets:** AWS runtime IAM key pair stored exclusively in Azure Key Vault (`aws-runtime-credentials`), fetched via Function User-Assigned Managed Identity (`Key Vault Secrets User`) and cached in process memory only.
 - **AWS Runtime IAM User Scope:** S3 object operations on `arn:aws:s3:::<bucket>/uploads/*` only; DynamoDB `GetItem`, `Query`, `PutItem`, `UpdateItem`, `DeleteItem` on project table only. No console password, no admin rights, no access key in Terraform state.
