@@ -7,7 +7,7 @@ Multi-cloud dataset management application built on **Azure** (React SPA static 
 Initialized from [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf).  
 Progress is tracked against the authoritative [condensed six-phase plan](./DataVault_Implementation_Plan_Condensed.pdf) (Revision 2.0) in [TASKS.md](./TASKS.md), with the detailed 12-phase checklist as its decomposition.
 
-Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler. Phase 05 (Azure application infrastructure) is deployed: static website hosting, a Flex Consumption Python API with a user-assigned managed identity, and an RBAC Key Vault. The AWS runtime credential lives only in Key Vault. Phase 06 (backend REST API) is implemented: dataset upload/list/detail/download/delete with owner-scoped storage operations, a centralized identity boundary, and unit plus live integration coverage. Phase 07 (Microsoft Entra ID authentication) is deployed: the API validates real user access tokens and derives ownership only from `tid:oid`; the hosted MSAL interface at `https://stdatavaultwebca7926.z1.web.core.windows.net/` supports sign-in, API token acquisition and sign-out. Phase 08 (frontend) is deployed: login, dataset dashboard and detail views with upload, pagination, polling, download and delete. Interactive browser sign-in verification is pending a local operator.
+Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler. Phase 05 (Azure application infrastructure) is deployed: static website hosting, a Flex Consumption Python API with a user-assigned managed identity, and an RBAC Key Vault. The AWS runtime credential lives only in Key Vault. Phase 06 (backend REST API) is implemented: dataset upload/list/detail/download/delete with owner-scoped storage operations, a centralized identity boundary, and unit plus live integration coverage. Phase 07 (Microsoft Entra ID authentication) is deployed: the API validates real user access tokens and derives ownership only from `tid:oid`; the hosted MSAL interface at `https://stdatavaultwebca7926.z1.web.core.windows.net/` supports sign-in, API token acquisition and sign-out. Phase 08 (frontend) is deployed: login, dataset dashboard and detail views with upload, pagination, polling, download and delete. Interactive browser sign-in verification is pending a local operator. Phase 09 (GA4 analytics) is implemented in the frontend: consented `gtag.js` integration emits `dataset_uploaded` once after an accepted upload; GA4 property/stream creation and Realtime verification remain operator actions.
 
 ### Runtime credential (operator task)
 
@@ -33,6 +33,17 @@ Open `https://stdatavaultwebca7926.z1.web.core.windows.net/` in a private window
 3. Delete the dataset and confirm it disappears from the list.
 4. Upload `tests/fixtures/malformed.csv` and confirm a `FAILED` status with a sanitized message.
 5. Sign out and confirm the dashboard is no longer shown.
+
+### Google Analytics 4 (operator setup)
+
+GA4 is configured manually because no Google Analytics access exists in the agent environment:
+
+1. Create a GA4 property named **DataVault** and a web data stream for `https://stdatavaultwebca7926.z1.web.core.windows.net/`.
+2. Set GitHub variable `VITE_GA_MEASUREMENT_ID` to the `G-...` measurement ID and rerun the deploy workflow.
+3. In the stream settings, disable **Enhanced measurement** (especially page changes), because hash-routed dataset detail URLs contain dataset identifiers. The app also sets `send_page_view: false`.
+4. In a private window, sign in, choose **Allow analytics**, and upload `tests/fixtures/valid_demo.csv`; confirm `dataset_uploaded` in GA4 Realtime. A rejected upload must not add another event.
+
+Only `file_type` and a coarse `size_bucket` are sent; filenames, dataset/owner IDs, emails, tokens, URLs, CSV contents and profiles are never sent.
 
 ## Repository Layout
 

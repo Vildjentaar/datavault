@@ -156,13 +156,13 @@ The authoritative plan is the **condensed six-phase** structure (Revision 2.0). 
 **Prerequisites:** Phase 08 browser deployment and a Google account with Analytics access.  
 **Objective:** Track a meaningful custom event and verify it in the actual GA4 Realtime view.
 
-- [ ] **9.01 Create GA4 property** — Create Analytics account/property and web data stream for the deployed static website URL; record measurement ID, timezone, and property name (use GA Admin UI if Terraform coverage is unavailable/disproportionate and document the manual exception and rationale).
-- [ ] **9.02 Install Google tag** — Initialize `gtag.js` once with measurement ID; apply privacy controls (disable unnecessary enhanced measurement, advertising personalization, and user-ID collection); never transmit filenames, user IDs, email addresses, object keys, token-bearing URLs, or CSV data.
-- [ ] **9.03 Implement custom event** — Emit `gtag("event", "dataset_uploaded", {file_type: "csv", size_bucket: "small"})` (coarse size category) only when `POST /api/datasets` returns successful acceptance; never fire on polling, retries, page load, or failed uploads.
-- [ ] **9.04 Handle consent and resilience** — Provide simple analytics disclosure and consent handling; load analytics only when required consent is granted; ensure the app still functions cleanly if analytics is blocked or declined; test with consent granted for demo.
-- [ ] **9.05 Verify and record evidence** — Confirm event request in browser DevTools, troubleshoot via GA4 DebugView if needed, and capture redacted GA4 Realtime screenshot showing `dataset_uploaded` event count and timestamp without exposing account details.
-- [ ] **9.06 Document operational check** — Add `README.md` instructions for GA4 property setup, public measurement ID configuration, privacy choices, and Realtime test (confirming no GA4 secrets or API credentials are needed).
-- [ ] **Exit Gate 09:** Real successful upload generates exactly one custom event visible in the correct GA4 property Realtime view; rejected upload generates no success event; analytics failure does not break the app.
+- [ ] **9.01 Create GA4 property** *(Operator action required: Google Analytics access is unavailable in the agent environment. Create a GA4 property "DataVault" with a web stream for `https://stdatavaultwebca7926.z1.web.core.windows.net/`, then set GitHub variable `VITE_GA_MEASUREMENT_ID` to the resulting `G-...` ID and redeploy. Documented as a manual exception to Terraform management.)*
+- [x] **9.02 Install Google tag** — Added a minimal `gtag.js` utility gated by a valid `VITE_GA_MEASUREMENT_ID` and stored consent; initializes with `send_page_view: false` so hash-routed detail URLs (which contain dataset IDs) are not sent as page views.
+- [x] **9.03 Implement custom event** — Emits `dataset_uploaded` exactly once after `POST /api/datasets` returns `202`, with only `{ file_type: "csv", size_bucket: "small" | "medium" }` (small ≤ 1 MiB, medium ≤ 5 MiB). Rejections, polling, refreshes and re-renders emit nothing.
+- [x] **9.04 Handle consent and resilience** — A local consent banner (no third-party CMP) loads analytics only after explicit consent; declining keeps it disabled. Analytics errors are caught and cannot affect authentication, dataset operations or error handling.
+- [ ] **9.05 Verify and record evidence** *(Blocked: requires a GA4 property plus an interactive browser session and a permitted Entra account. Automated event tests and deployment are not substitutes for GA4 Realtime evidence.)*
+- [x] **9.06 Document operational check** — README records GA4 property/stream creation, the `VITE_GA_MEASUREMENT_ID` public variable, enhanced-measurement privacy settings, Realtime verification steps and the manual Terraform exception.
+- [ ] **Exit Gate 09 (blocked on external GA4/browser access):** Frontend integration, consent, non-identifying event parameters, automated tests, deployment and OIDC checks pass. GA4 property/stream configuration and actual Realtime observation remain outstanding operator actions; no Realtime success is claimed.
 
 ---
 
