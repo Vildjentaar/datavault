@@ -21,3 +21,9 @@ variable "azure_location" {
   type        = string
   default     = "swedencentral"
 }
+
+variable "resource_group_name" {
+  description = "Project-scoped Azure Resource Group created by infra/bootstrap/azure."
+  type        = string
+  default     = "rg-datavault-prod-app"
+}

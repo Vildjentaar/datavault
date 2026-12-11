@@ -1,0 +1,5 @@
+resource_group_name  = "rg-datavault-prod-tfstate"
+storage_account_name = "stdatavaulttf0000000000"
+container_name       = "tfstate"
+key                  = "bootstrap/azure/terraform.tfstate"
+use_azuread_auth     = true

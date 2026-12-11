@@ -1,0 +1,7 @@
+# After initial `terraform apply` creates the state Storage Account and `tfstate` container,
+# copy or rename this file to `backend.tf` and run:
+#   terraform -chdir=infra/bootstrap/azure init -migrate-state -backend-config=backend.hcl
+
+terraform {
+  backend "azurerm" {}
+}

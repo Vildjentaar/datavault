@@ -18,10 +18,11 @@ Track progress in [TASKS.md](./TASKS.md).
 ├── functions/dataset_profiler/ # AWS Lambda CSV profiler
 ├── infra/
 │   ├── bootstrap/
-│   │   ├── aws/                # AWS budget, state bucket, GitHub OIDC trust & roles
-│   │   └── azure/              # Azure budget, state storage, Entra OIDC trust & roles
-│   ├── aws/                    # Private S3, DynamoDB, Lambda, runtime IAM user
-│   └── azure/                  # Static website, Flex Consumption Functions, Key Vault, RBAC
+│   │   ├── aws/                # AWS budget, encrypted S3 state bucket, GitHub OIDC trust & roles
+│   │   └── azure/              # Azure budget, keyless state storage, Entra OIDC identities & RBAC
+│   ├── identity/               # Separate operator-applied Entra SPA/API app registration stack
+│   ├── aws/                    # Private S3, DynamoDB, Lambda, runtime IAM user (remote S3 state)
+│   └── azure/                  # Static website, Flex Consumption Functions, Key Vault, RBAC (remote Blob state)
 ├── tests/
 │   ├── fixtures/               # Synthetic CSV test fixtures (no PII)
 │   ├── integration/            # Live cloud integration tests
@@ -35,7 +36,12 @@ Track progress in [TASKS.md](./TASKS.md).
 - [TASKS.md](./TASKS.md) — Phase-by-phase implementation checklist and exit gates
 - [docs/environment.md](./docs/environment.md) — Tooling versions, selected regions, account checks, and budget alerts
 - [docs/architecture.md](./docs/architecture.md) — Multi-cloud service boundaries and resource ownership
+- [docs/bootstrap-oidc.md](./docs/bootstrap-oidc.md) — Phase 03 remote state migration, OIDC trust matrix, and CI variables
 - [docs/contracts.md](./docs/contracts.md) — DynamoDB schema, S3 key pattern, CSV limits, API endpoints, and IAM boundaries
+
+## Entra Identity Dependency Note (`3.05`)
+
+Microsoft Entra SPA and API registrations are isolated in `infra/identity/` (remote state key `identity/azure/terraform.tfstate`) so GitHub Actions deploy identities never require Microsoft Graph directory/application write privileges. An authorized operator applies `infra/identity/` in Phase 07 and updates `spa_redirect_uris` with the exact HTTPS static website origin produced by Phase 05 (`infra/azure/`).
 
 ## Local Development & Verification Commands
 
@@ -61,7 +67,7 @@ npm run build
 ### Terraform Static Checks (Offline / Backend Disabled)
 ```powershell
 terraform fmt -check -recursive infra/
-foreach ($s in @('infra/bootstrap/aws', 'infra/bootstrap/azure', 'infra/aws', 'infra/azure')) {
+foreach ($s in @('infra/bootstrap/aws', 'infra/bootstrap/azure', 'infra/identity', 'infra/aws', 'infra/azure')) {
   terraform "-chdir=$s" init -backend=false -lockfile=readonly
   terraform "-chdir=$s" validate
 }

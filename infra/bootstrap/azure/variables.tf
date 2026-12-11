@@ -22,6 +22,12 @@ variable "azure_location" {
   default     = "swedencentral"
 }
 
+variable "manage_budget" {
+  description = "Set true to create or manage the Azure subscription budget in Terraform (set false if already created in Azure Portal and not yet imported)."
+  type        = bool
+  default     = false
+}
+
 variable "monthly_budget_amount" {
   description = "Monthly Azure budget threshold in subscription billing currency (USD 5 or equivalent)."
   type        = number
@@ -35,17 +41,35 @@ variable "budget_start_date" {
 }
 
 variable "alert_emails" {
-  description = "Email addresses subscribed to Azure budget notifications."
+  description = "Email addresses subscribed to Azure budget notifications (required when manage_budget = true)."
   type        = list(string)
-
-  validation {
-    condition     = length(var.alert_emails) > 0
-    error_message = "At least one alert email address must be provided."
-  }
+  default     = []
 }
 
 variable "enable_forecast_alert" {
   description = "Enable 100% forecasted cost notification where supported by the subscription offer."
   type        = bool
   default     = true
+}
+
+variable "github_owner" {
+  description = "Exact GitHub user or organization owning the repository (wildcards prohibited)."
+  type        = string
+  default     = "Vildjentaar"
+
+  validation {
+    condition     = length(trimspace(var.github_owner)) > 0 && !strcontains(var.github_owner, "*")
+    error_message = "github_owner must be an exact non-empty owner name without wildcards."
+  }
+}
+
+variable "github_repo" {
+  description = "Exact GitHub repository name trusted for OIDC federation (wildcards prohibited)."
+  type        = string
+  default     = "datavault"
+
+  validation {
+    condition     = length(trimspace(var.github_repo)) > 0 && !strcontains(var.github_repo, "*")
+    error_message = "github_repo must be an exact non-empty repository name without wildcards."
+  }
 }

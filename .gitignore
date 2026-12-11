@@ -15,9 +15,14 @@ local.settings.json
 *.tfstate.*
 *.tfplan
 *.tfplan.*
+**/tfplan
 *.tfvars
 *.tfvars.json
 !*.tfvars.example
+**/backend.hcl
+!**/backend.hcl.example
+infra/bootstrap/aws/backend.tf
+infra/bootstrap/azure/backend.tf
 crash.log
 crash.*.log
 override.tf
