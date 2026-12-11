@@ -135,3 +135,28 @@ gh variable set AZURE_OIDC_DEPLOY_CLIENT_ID --body "<AZURE_OIDC_DEPLOY_CLIENT_ID
 Once those variables are set:
 - Every trusted internal Pull Request automatically executes **`AWS Remote Terraform Plan (OIDC)`** and **`Azure Remote Terraform Plan (OIDC)`** in [.github/workflows/pull-request.yml](../.github/workflows/pull-request.yml).
 - Every merge/push to `main` (or manual `workflow_dispatch`) executes **`Deploy AWS Stack via OIDC`** and **`Deploy Azure Stack via OIDC`** in [.github/workflows/deploy.yml](../.github/workflows/deploy.yml).
+
+### D. Verify OIDC and Close Exit Gate 03
+
+```powershell
+# 1. Confirm all nonsecret repository variables are present
+gh variable list --repo Vildjentaar/datavault
+
+# 2. Trigger the main OIDC deployment and watch it
+gh workflow run deploy.yml --repo Vildjentaar/datavault
+gh run list --repo Vildjentaar/datavault --workflow deploy.yml --limit 3
+gh run watch --repo Vildjentaar/datavault
+
+# 3. Confirm both remote state locations exist and no local state remains
+aws s3 ls "s3://$AWS_STATE_BUCKET/bootstrap/aws/"
+aws s3 ls "s3://$AWS_STATE_BUCKET/app/aws/"
+az storage blob list --account-name "$AZ_STATE_SA" --container-name tfstate \
+  --auth-mode login -o table
+Get-ChildItem -Recurse -Force -Filter "*.tfstate*" infra
+```
+
+Then:
+- Open a small trusted internal PR (for example the Phase 04 branch) and confirm both **`AWS Remote Terraform Plan (OIDC)`** and **`Azure Remote Terraform Plan (OIDC)`** run and succeed.
+- Confirm a fork PR does not receive cloud access (plan jobs are gated on a same-repository head and the OIDC trust subjects are repository-specific).
+- Save the redacted evidence listed in [docs/evidence/README.md](./evidence/README.md), then tick **`3.02`** and **Exit Gate 03** in [TASKS.md](../TASKS.md).
+
