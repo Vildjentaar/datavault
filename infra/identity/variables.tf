@@ -20,7 +20,7 @@ variable "spa_redirect_uris" {
   description = "Exact SPA redirect URIs: deployed static website plus local Vite development origin."
   type        = list(string)
   default = [
-    "https://stdatavaultwebca7926.z1.web.core.windows.net/",
-    "http://localhost:5173/",
+    "https://stdatavaultwebca7926.z1.web.core.windows.net/redirect.html",
+    "http://localhost:5173/redirect.html",
   ]
 }
