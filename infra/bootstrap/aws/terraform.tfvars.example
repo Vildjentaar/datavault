@@ -1,6 +1,10 @@
-project_name          = "datavault"
-environment           = "prod"
-aws_region            = "eu-central-1"
-monthly_budget_usd    = "5.0"
-alert_emails          = ["replace-with-your-email@example.com"]
-enable_forecast_alert = false
+project_name                = "datavault"
+environment                 = "prod"
+aws_region                  = "eu-central-1"
+manage_budget               = false
+monthly_budget_usd          = "5.0"
+alert_emails                = []
+enable_forecast_alert       = false
+github_owner                = "Vildjentaar"
+github_repo                 = "datavault"
+create_github_oidc_provider = true

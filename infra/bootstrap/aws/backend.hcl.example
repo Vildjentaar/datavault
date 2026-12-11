@@ -1,0 +1,5 @@
+bucket       = "datavault-prod-tfstate-000000000000"
+key          = "bootstrap/aws/terraform.tfstate"
+region       = "eu-central-1"
+encrypt      = true
+use_lockfile = true

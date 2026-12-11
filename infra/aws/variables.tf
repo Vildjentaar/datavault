@@ -15,3 +15,9 @@ variable "aws_region" {
   type        = string
   default     = "eu-central-1"
 }
+
+variable "permissions_boundary_arn" {
+  description = "IAM permissions boundary ARN exported by infra/bootstrap/aws for application IAM roles and users."
+  type        = string
+  default     = null
+}

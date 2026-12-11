@@ -1,0 +1,7 @@
+# After initial local `terraform apply` creates the S3 state bucket,
+# copy or rename this file to `backend.tf` and run:
+#   terraform -chdir=infra/bootstrap/aws init -migrate-state -backend-config=backend.hcl
+
+terraform {
+  backend "s3" {}
+}
