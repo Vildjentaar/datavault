@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { errorMessage, type ApiClient } from "../api";
+import { trackDatasetUploaded } from "../analytics";
 import { StatusBadge } from "../components/StatusBadge";
 import { downloadDataset } from "../download";
 import { formatBytes, formatDate } from "../format";
@@ -93,6 +94,7 @@ export function DashboardView({ client, accountName, onOpen, onSignOut }: Dashbo
     setNotice("");
     try {
       const created = await client.uploadDataset(file);
+      trackDatasetUploaded(file.size);
       setNotice(`Uploaded ${file.name} — status ${created.status}.`);
       setFile(null);
       if (fileInputRef.current) {

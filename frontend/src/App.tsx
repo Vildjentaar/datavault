@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
 
+import {
+  getStoredConsent,
+  initializeAnalytics,
+  storeConsent,
+  type AnalyticsConsent as ConsentValue,
+} from "./analytics";
 import { createApiClient, errorMessage } from "./api";
 import { acquireApiToken, initializeAuth, isAuthConfigured, signIn, signOut } from "./auth";
+import { AnalyticsConsent } from "./components/AnalyticsConsent";
 import { loadPublicConfig } from "./config";
 import { useHashRoute } from "./routing";
 import { DashboardView } from "./views/DashboardView";
@@ -16,6 +23,7 @@ export function App() {
   const [authLoading, setAuthLoading] = useState(configured);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [consent, setConsent] = useState<ConsentValue>(() => getStoredConsent());
   const route = useHashRoute();
 
   useEffect(() => {
@@ -44,6 +52,12 @@ export function App() {
       cancelled = true;
     };
   }, [config, configured]);
+
+  useEffect(() => {
+    if (consent === "granted") {
+      initializeAnalytics(config.gaMeasurementId, true);
+    }
+  }, [consent, config.gaMeasurementId]);
 
   const getToken = useCallback(async () => {
     if (!account) {
@@ -84,16 +98,25 @@ export function App() {
     }
   }
 
+  function grantConsent() {
+    storeConsent("granted");
+    setConsent("granted");
+  }
+
+  function declineConsent() {
+    storeConsent("denied");
+    setConsent("denied");
+  }
+
+  let content: ReactNode;
   if (authLoading) {
-    return (
+    content = (
       <main className="page">
         <p className="muted">Checking sign-in…</p>
       </main>
     );
-  }
-
-  if (!account || !client) {
-    return (
+  } else if (!account || !client) {
+    content = (
       <LoginView
         configured={configured}
         busy={authBusy}
@@ -101,10 +124,8 @@ export function App() {
         onSignIn={() => void handleSignIn()}
       />
     );
-  }
-
-  if (route.datasetId) {
-    return (
+  } else if (route.datasetId) {
+    content = (
       <DetailView
         key={route.datasetId}
         client={client}
@@ -114,14 +135,23 @@ export function App() {
         onDeleted={() => route.navigate("#/")}
       />
     );
+  } else {
+    content = (
+      <DashboardView
+        client={client}
+        accountName={account.name ?? account.username}
+        onOpen={(datasetId) => route.navigate(`#/datasets/${encodeURIComponent(datasetId)}`)}
+        onSignOut={() => void handleSignOut()}
+      />
+    );
   }
 
   return (
-    <DashboardView
-      client={client}
-      accountName={account.name ?? account.username}
-      onOpen={(datasetId) => route.navigate(`#/datasets/${encodeURIComponent(datasetId)}`)}
-      onSignOut={() => void handleSignOut()}
-    />
+    <>
+      {content}
+      {config.gaMeasurementId && consent === null && (
+        <AnalyticsConsent onGrant={grantConsent} onDecline={declineConsent} />
+      )}
+    </>
   );
 }
