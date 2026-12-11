@@ -1,0 +1,3 @@
+# AWS Lambda Python 3.12 runtime provides boto3/botocore out of the box,
+# and CSV profiling uses the Python standard library (csv, io, json, urllib.parse).
+# Keep the deployment package zero-dependency unless pinned packages become strictly necessary.
