@@ -16,7 +16,7 @@ resource "azuread_application" "api" {
 
   # Managed by the dedicated identifier-uri, permission-scope and known-clients resources.
   lifecycle {
-    ignore_changes = [identifier_uris, oauth2_permission_scope_ids, api]
+    ignore_changes = [identifier_uris, api]
   }
 }
 
