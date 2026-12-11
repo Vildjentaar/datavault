@@ -1,0 +1,15 @@
+title = "DataVault Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow sanitized example templates and documentation placeholders"
+paths = [
+  '''\.example$''',
+  '''^tests/fixtures/''',
+]
+regexes = [
+  '''00000000-0000-0000-0000-000000000000''',
+  '''G-XXXXXXXXXX''',
+]

@@ -1,0 +1,241 @@
+# DataVault Implementation Task List
+
+Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf) (Version 1.0 | 10 December 2026)
+
+> **Guardrails & Operating Rules**
+> - Complete phases **in order** and treat each **Exit Gate** as a strict stop/go checkpoint.
+> - **Do not provision cloud resources** until both account budgets (USD 5/account) and entitlement checks are complete (Phase 1).
+> - Keep total project cost **below USD 30** using permitted free tiers, offers, and credits.
+> - Enforce narrow dataset limits: **5 MiB max**, **100 columns max**, **100,000 data rows max**, **synthetic CSVs only** (no PII).
+> - Never commit secrets, credentials, tokens, `.env*`, `local.settings.json`, `.terraform/`, `*.tfstate*`, or `*.tfplan`.
+> - Capture redacted evidence continuously as each phase completes.
+
+---
+
+## Roadmap Overview
+
+| Phases | Workstream | Milestone |
+| :--- | :--- | :--- |
+| 01–03 | Environment, repository, Terraform bootstrap | Budgets, state, OIDC and initial CI skeleton |
+| 04–05 | AWS and Azure infrastructure | Real event processing, secure API hosting |
+| 06–09 | Backend, identity, frontend, analytics | Authenticated full upload-to-profile workflow |
+| 10–11 | Complete CI/CD and integration tests | PR plan, main deployment, security and rubric verification |
+| 12 | Submission and teardown | Repository, ≤10-minute recording, actual cost evidence |
+
+---
+
+## Phase 01 of 12 — Prepare accounts and tools
+
+**Prerequisites:** Project instructions and access to a Windows development computer.  
+**Objective:** Confirm eligibility, permissions, and cost controls before creating any application infrastructure.
+
+- [x] **1.01 Verify Azure subscription** — Sign in to the Azure portal, identify active subscription and tenant, verify credit balance and expiry, and check permissions for resource groups, role assignments, and Entra app registrations (use Azure for Students where available).
+- [x] **1.02 Verify AWS account** — Create/access AWS account, enable MFA, record account ID, verify Free Tier plan/credit balance and availability of S3, Lambda, DynamoDB, IAM, and Budgets; use a privileged non-root identity for bootstrap (never root access keys).
+- [x] **1.03 Create budget alerts first** — Both Azure and AWS USD 5/month budget alerts configured (`infra/bootstrap/{azure,aws}/` budget-only Terraform stacks ready for state/import in Phase 03).
+- [x] **1.04 Select regions and limits** — Selected Azure `swedencentral` (Flex Consumption compatible) and AWS `eu-central-1` (Frankfurt), with single-region co-location and regional cost envelope documented in `docs/environment.md`.
+- [x] **1.05 Install tooling** — Install Git, GitHub CLI (optional), Terraform, Azure CLI, AWS CLI v2, Python (supported by both Azure Functions and AWS Lambda runtimes), Node.js LTS, and Azure Functions Core Tools v4; use PowerShell or WSL consistently and verify versions (`git --version`, `terraform version`, `az version`, `aws --version`, `python --version`, `node --version`, `npm --version`, `func --version`).
+- [x] **1.06 Verify local cloud access** — Verified Azure Portal/Cloud Shell + Entra app registration access and AWS MFA non-root identity; recorded nonsecret environment selections in `docs/environment.md`.
+- [ ] **1.07 Record Phase 01 evidence** *(In progress: `docs/environment.md` completed; save redacted Azure & AWS budget screenshots in `docs/evidence/`)* — Create `docs/environment.md` with tool versions, selected regions, account plan/credit expiry, permission checklist, and redacted budget screenshots (no credentials or tokens).
+- [ ] **Exit Gate 01:** *(Ready once budget alert email subscriptions are confirmed and redacted screenshots are saved in `docs/evidence/`)* Both providers accessible with verified identities; both budget alerts configured; required services and Entra permissions available; local tools run successfully.
+
+---
+
+## Phase 02 of 12 — Initialize repository and contracts
+
+**Prerequisites:** Phase 01 complete; GitHub access available.  
+**Objective:** Establish a reproducible monorepo, development conventions, and explicit application interfaces.
+
+- [x] **2.01 Create repository** — Initialized private `datavault` repository on GitHub (`Vildjentaar/datavault`) with `main` default branch and feature-branch PR workflow.
+- [x] **2.02 Create layout** — Add `frontend/`, `backend/`, `functions/dataset_profiler/`, `infra/bootstrap/{azure,aws}/`, `infra/{azure,aws}/`, `tests/{unit,integration,fixtures}/`, `docs/`, `.github/workflows/`, plus initial `README.md` and `docs/architecture.md`.
+- [x] **2.03 Pin dependencies** — Defined Python `3.12` (`.python-version`, `pyproject.toml`), Node `22` (`.nvmrc`, `frontend/package.json`), and Terraform `>= 1.10.0` with `hashicorp/aws ~> 5.0` and `hashicorp/azurerm ~> 4.0`; committed `.terraform.lock.hcl` across all 4 stacks, `frontend/package-lock.json`, `backend/requirements.txt`, `functions/dataset_profiler/requirements.txt`, and `requirements-dev.txt`.
+- [x] **2.04 Implement hygiene** — Configured `.gitignore` (with sanitized `.example` files only), `.gitleaks.toml` secret scanning, `ruff` + `eslint` checks, and reviewed untracked files to confirm no secrets, state, `*.tfvars`, `.venv/`, or `node_modules/` are tracked.
+- [x] **2.05 Specify contracts** — Document in `docs/contracts.md`: DynamoDB keys (`owner_id = tid:oid`, `dataset_id`) and fields, S3 key pattern (`uploads/{owner_id}/{dataset_id}.csv`), CSV restrictions (5 MiB, 100 columns, 100k rows), status transitions, error codes, endpoint schema, and IAM boundaries; add synthetic fixtures (`valid`, `missing values`, `header-only`, `malformed`, `duplicate headers`, `oversized`, no PII).
+- [ ] **2.06 Establish local checks & first PR** *(Local checks & `.github/workflows/pull-request.yml` passing; pending pushing to GitHub and merging first PR after checks pass)* — Create minimal backend test suite and frontend build/test commands; add PR workflow running lint, tests, build, `terraform fmt -check`, and `terraform validate -backend=false`; open first PR and merge only after checks pass.
+- [ ] **Exit Gate 02:** *(Ready once GitHub remote is created and first PR merges cleanly)* Fresh clone installs dependencies and passes initial checks; no secrets or private datasets committed; instructor can be granted repo access; contracts match system baseline.
+
+---
+
+## Phase 03 of 12 — Bootstrap Terraform and OIDC
+
+**Prerequisites:** Phases 01–02; privileged Azure and AWS bootstrap identities.  
+**Objective:** Make Terraform state remote and encrypted, then establish trusted automated planning and deployment.
+
+- [ ] **3.01 Create bootstrap configurations** — Keep budget-only setup before other resources; provision Azure state storage account/private container (RBAC access, versioning, recovery) and AWS private state bucket (encryption, versioning, block public access); use separate state keys for bootstrap, identity, and application stacks.
+- [ ] **3.02 Migrate local bootstrap state** — Initialize and apply bootstrap locally with temporary authorized credentials; configure `azurerm` and `s3` backends and run `terraform init -migrate-state`; verify remote state and locking (Azure blob lease; S3 `use_lockfile = true` with compatible Terraform); securely remove local state copies.
+- [ ] **3.03 Create CI identities** — Terraform Azure Entra workload identities/federated credentials (`api://AzureADTokenExchange`) and AWS GitHub OIDC provider/roles (`sts.amazonaws.com`); configure exact repository/subject/audience restrictions for trusted PR planning and `main` deployment (never wildcard repository trust).
+- [ ] **3.04 Scope permissions** — Separate plan roles (read resources/state + state locking, no app modifications) from deploy roles (write only project-scoped resources); keep RBAC/Graph and IAM trust in bootstrap privileged role; constrain broad role creation by project names and permissions boundaries where feasible.
+- [ ] **3.05 Handle Entra administration** — Create a separate Terraform identity stack for SPA/API registrations if deployment identity cannot safely use Microsoft Graph; apply with authorized operator using remote state; note in `README.md` that exact SPA redirect URI updates after Azure hosting exists.
+- [ ] **3.06 Wire initial deployment workflow** — On trusted internal PRs run Terraform plans (never give fork PRs cloud access); on push to `main` run OIDC login and plan/apply for active stacks with concurrency locks and pinned actions; validate first merge with empty/minimal app stacks.
+- [ ] **Exit Gate 03:** Terraform reads/writes remote state and locks it; OIDC plans on a trusted PR and applies on `main` without permanent CI credentials; deploy role cannot be assumed from an arbitrary branch or fork.
+
+---
+
+## Phase 04 of 12 — Provision AWS data services
+
+**Prerequisites:** Phase 03; AWS application stack and initial CI deploy workflow.  
+**Objective:** Deploy the private data layer and demonstrate a real S3 event invoking Lambda.
+
+- [ ] **4.01 Create storage** — Terraform a uniquely named S3 bucket with public access blocked, bucket owner enforced, SSE-S3 encryption, TLS-only bucket policy, and short lifecycle for disposable demo data; keep S3 and Lambda in the same region.
+- [ ] **4.02 Create DynamoDB table** — Configure `owner_id` (partition key) and `dataset_id` (sort key), Standard class, small provisioned capacity (e.g., 1 RCU / 1 WCU initially; verify free-tier eligibility); use `Query` by owner (never `Scan`), conditional `PutItem`/`UpdateItem`, and bounded metadata to avoid item-size limits.
+- [ ] **4.03 Implement Lambda profiler** — Use Python `csv` with UTF-8/UTF-8-BOM and `csv.reader(strict=True)`; validate unique nonempty headers and consistent row width; count data rows, columns, missing/whitespace-only cells, and file bytes; reject empty files and treat header-only as `0` rows / `0%` missing; enforce file, row, and column limits; never log CSV contents.
+- [ ] **4.04 Connect event and persistence** — Package Lambda handler reproducibly with `source_code_hash`, bounded memory/timeout, limited CloudWatch log retention, and IAM access scoped to `uploads/` and table updates; add `aws_lambda_permission` for S3 bucket/source account before `aws_s3_bucket_notification` (`ObjectCreated:*`, prefix `uploads/`, suffix `.csv`).
+- [ ] **4.05 Handle asynchronous correctness** — Decode object keys from S3 events, process all `Records`, and update only an existing matching `PENDING` item via conditional expression (duplicate events or deleted/`DELETING` items must not recreate records); set `FAILED` for permanent validation errors; raise transient errors for retries with safe error logging.
+- [ ] **4.06 Provision runtime authorization** — Create restricted IAM user and policy for Azure API: required S3 object operations on `uploads/` only, and DynamoDB `GetItem`/`Query`/`PutItem`/`UpdateItem`/`DeleteItem` on the project table only; no console password, admin rights, or access key in Terraform (issue key securely in Phase 5).
+- [ ] **4.07 Capture Phase 04 evidence** — Record outputs for bucket/table/region, reproducible package build script, Lambda unit tests, CloudWatch invocation logs, and DynamoDB result from a synthetic fixture.
+- [ ] **Exit Gate 04:** After PR merge, authorized test operator creates a `PENDING` record then uploads matching CSV; S3 alone triggers Lambda; record transitions to `READY` with accurate statistics; duplicate event and malformed CSV tests pass.
+
+---
+
+## Phase 05 of 12 — Provision Azure application services
+
+**Prerequisites:** Phase 03, AWS outputs from Phase 04; approved regions and service permissions.  
+**Objective:** Deploy a low-cost frontend/API hosting layer with managed identity and a real secret vault.
+
+- [ ] **5.01 Provision hosting** — Terraform a dedicated storage account with static website enabled (`index.html`), a separate private Functions host/deployment storage account/container, Flex Consumption service plan, and Python Function App (always-ready instances = `0`, max instance count within platform limits; confirm provider support).
+- [ ] **5.02 Configure keyless storage access** — Configure a user-assigned managed identity for Functions deployment and host storage with required storage data-plane RBAC roles and identity-based `AzureWebJobsStorage` settings; verify no storage connection strings are injected; grant least-privilege scopes and allow propagation time.
+- [ ] **5.03 Create Key Vault** — Enable Azure RBAC, soft delete, and appropriate retention; assign Function managed identity `Key Vault Secrets User` and designated operator `Key Vault Secrets Officer`; avoid unnecessary costly private endpoints while restricting unauthenticated data-plane access.
+- [ ] **5.04 Insert AWS runtime credential safely** — Using a trusted local operator and secure SDK/script, create an IAM access key for the restricted AWS runtime user and write the key pair immediately as a Key Vault secret (e.g., `aws-runtime-credentials` JSON); keep values in process memory only (no stdout, command args, temp files, CI logs, or Terraform state); delete/revoke if insertion fails and document manual issuance exception.
+- [ ] **5.05 Configure app and deploy** — Set nonsecret app settings only (vault URI, AWS region, S3/table names, tenant/API IDs once known); configure exact static website origin for API CORS (plus localhost only for dev if needed); enable HTTPS and Application Insights with bounded logging/ingestion cap; deploy minimal health handler via GitHub OIDC.
+- [ ] **5.06 Publish endpoint outputs** — Export website origin, API base URL, vault URI, managed identity ID, and resource names; pass AWS outputs via controlled nonsecret CI variables; capture redacted Key Vault metadata and managed-identity role evidence.
+- [ ] **Exit Gate 05:** Azure static site serves placeholder; API health responds; Function identity fetches Key Vault secret and completes a restricted AWS connectivity check without exposing credentials or private data.
+
+---
+
+## Phase 06 of 12 — Implement the Azure backend
+
+**Prerequisites:** Phases 04–05; data contracts and Key Vault access established.  
+**Objective:** Implement a small REST API with robust storage operations and a testable authentication boundary.
+
+- [ ] **6.01 Create service modules** — Use Python Functions v2 programming model (`function_app.py`, `auth.py`, `services/aws.py`, `services/datasets.py`, `config.py`); load nonsecret settings from env; fetch AWS credentials via Azure Identity + Key Vault SDK to initialize `boto3` clients; cache in process memory only with bounded lifetime and rotation refresh.
+- [ ] **6.02 Implement upload (`POST /api/datasets`)** — Accept multipart CSV; enforce 5 MiB and header/format limits; sanitize filename and generate UUID; create `PENDING` DynamoDB record *before* S3 `PutObject` to prevent event race; on upload failure safely mark failed or reconcile uncertain write without overwriting `READY`; return `202` with `dataset_id` and `status`.
+- [ ] **6.03 Implement retrieval (`GET /api/datasets` & `GET /api/datasets/{id}`)** — Query owner partition with pagination for dataset summaries; read owner-scoped item for metadata/profile/status using consistent reads where needed; return `404` for missing or foreign records.
+- [ ] **6.04 Implement download and delete** — `GET /api/datasets/{id}/download`: verify ownership and return short-lived (e.g., 60s) S3 presigned GET URL (never log or send to analytics). `DELETE /api/datasets/{id}`: mark `DELETING` internally, delete S3 object then DynamoDB metadata, handle partial failures safely; ensure conditional Lambda update cannot recreate deleted/`DELETING` items.
+- [ ] **6.05 Define API error handling** — Return `400` malformed input, `401` invalid token, `403` insufficient scope, `404` unavailable dataset, `413` oversized, and `503` transient cloud errors; suppress stack traces and credentials; log correlation IDs, status, and sanitized errors; cap request and response sizes.
+- [ ] **6.06 Test and integrate** — Unit-test service logic with stubs/mocks (including cloud errors, owner isolation, duplicate events; allow test-only injected identity locally, never in production); add synthetic integration test for real AWS calls; ensure all data routes require Phase 7 auth middleware before public deployment.
+- [ ] **Exit Gate 06:** Backend tests pass; upload/list/detail/download/delete operate against real S3 and DynamoDB via Key Vault credentials; no deployed data endpoint permits an unauthenticated request.
+
+---
+
+## Phase 07 of 12 — Integrate Microsoft Entra ID
+
+**Prerequisites:** Phase 05 hosting origin; Phase 06 API boundary; tenant authorization.  
+**Objective:** Require a real Microsoft sign-in and verify access tokens at every protected backend endpoint.
+
+- [ ] **7.01 Register API in Terraform** — Create Entra app registration for single-tenant workforce accounts and v2 access tokens; expose delegated scope `access_as_user` with identifier URI `api://<API_CLIENT_ID>`; configure no client secret for the API token validator.
+- [ ] **7.02 Register SPA in Terraform** — Create separate SPA registration with exact static website HTTPS redirect URI (and localhost dev redirect if needed); grant delegated API scope and obtain consent from appropriate tenant authority; use authorization code + PKCE with MSAL (never implicit flow).
+- [ ] **7.03 Implement token validation** — Use a maintained JWT/JWKS library with tenant-specific OIDC discovery; validate signature, allowed algorithm, issuer, audience (v2 API app client ID), `exp`/`nbf`, `tid`, required `scp`, and user `oid` (optionally restrict `azp` to SPA client); cache JWKS safely with key-rotation refresh; reject ID tokens and tokens for other APIs.
+- [ ] **7.04 Enforce authorization** — Construct `owner_id` solely from immutable `tid` and `oid` claims for every DynamoDB query, S3 object path, and authorization check (never accept `owner_id` from request input); enforce exact-origin CORS; allow preflight `OPTIONS` while requiring access tokens on all protected operations.
+- [ ] **7.05 Integrate minimal browser login** — Configure MSAL tenant authority and public client ID; acquire API access token for exposed scope, refresh silently where possible, handle interaction-required errors, and attach `Authorization: Bearer`; store tokens only via MSAL session/memory behavior and never log tokens.
+- [ ] **7.06 Exercise security tests** — Provision a second permitted Entra account/guest for isolation testing; verify signed-in API access, missing/expired/tampered/wrong-audience/wrong-scope rejection (`401`/`403`), logout behavior, and two-user isolation (`404`); keep token validation fixtures synthetic.
+- [ ] **Exit Gate 07:** Real Entra user signs in and calls deployed Azure API using an access token; unauthenticated and wrong-audience requests are rejected; another user cannot view, download, or delete the owner's dataset.
+
+---
+
+## Phase 08 of 12 — Build the browser interface
+
+**Prerequisites:** Phases 06–07; authenticated API ready.  
+**Objective:** Deliver a usable three-view application and an observable asynchronous upload workflow.
+
+- [ ] **8.01 Set up React SPA** — Initialize Vite + TypeScript + MSAL React using hash-based routing or simple state navigation so Azure Storage static hosting serves a single `index.html` without rewrite rules; restrict client config to public values only.
+- [ ] **8.02 Implement login view** — Render Microsoft sign-in button, auth loading/error states, and sign-out control; prevent protected dashboard rendering until authentication is established; reuse central token-aware API client.
+- [ ] **8.03 Implement dataset dashboard** — Build file picker with CSV/size guidance, upload button, and progress/loading state; display paginated dataset list (filename, upload date, file size, status) with accessible labels, empty/error states, and in-flight submit lock.
+- [ ] **8.04 Implement detail view** — Display record status, row/column counts, headers, and missing percentages; poll status modestly (e.g., every 2–5 seconds up to 1 minute) and stop on `READY`/`FAILED`, navigation, or logout; offer manual refresh and safe error messages; never render raw CSV cell contents.
+- [ ] **8.05 Implement download and delete** — Request temporary download URL and navigate only after authorized API response; confirm delete, refresh list, and clear stale UI state; handle `DELETING` and transient errors without assuming success before API confirmation.
+- [ ] **8.06 Build and deploy** — Run `npm ci`, typecheck, lint, tests, and `npm run build` with build-time vars (`VITE_API_BASE_URL`, `VITE_TENANT_ID`, `VITE_SPA_CLIENT_ID`, `VITE_API_SCOPE`, `VITE_GA_MEASUREMENT_ID`); upload `dist/` to `$web` container via Azure OIDC + data-plane RBAC, updating `index.html` last (or deliberate cache strategy); capture screenshots of login, list, processing, and `READY` states.
+- [ ] **Exit Gate 08:** From a clean browser session: sign in, upload a valid synthetic CSV, observe `PENDING` then `READY`, inspect profile, download, and delete; error states and sign-out behave correctly on the actual hosted site.
+
+---
+
+## Phase 09 of 12 — Configure Google Analytics 4
+
+**Prerequisites:** Phase 08 browser deployment and a Google account with Analytics access.  
+**Objective:** Track a meaningful custom event and verify it in the actual GA4 Realtime view.
+
+- [ ] **9.01 Create GA4 property** — Create Analytics account/property and web data stream for the deployed static website URL; record measurement ID, timezone, and property name (use GA Admin UI if Terraform coverage is unavailable/disproportionate and document the manual exception and rationale).
+- [ ] **9.02 Install Google tag** — Initialize `gtag.js` once with measurement ID; apply privacy controls (disable unnecessary enhanced measurement, advertising personalization, and user-ID collection); never transmit filenames, user IDs, email addresses, object keys, token-bearing URLs, or CSV data.
+- [ ] **9.03 Implement custom event** — Emit `gtag("event", "dataset_uploaded", {file_type: "csv", size_bucket: "small"})` (coarse size category) only when `POST /api/datasets` returns successful acceptance; never fire on polling, retries, page load, or failed uploads.
+- [ ] **9.04 Handle consent and resilience** — Provide simple analytics disclosure and consent handling; load analytics only when required consent is granted; ensure the app still functions cleanly if analytics is blocked or declined; test with consent granted for demo.
+- [ ] **9.05 Verify and record evidence** — Confirm event request in browser DevTools, troubleshoot via GA4 DebugView if needed, and capture redacted GA4 Realtime screenshot showing `dataset_uploaded` event count and timestamp without exposing account details.
+- [ ] **9.06 Document operational check** — Add `README.md` instructions for GA4 property setup, public measurement ID configuration, privacy choices, and Realtime test (confirming no GA4 secrets or API credentials are needed).
+- [ ] **Exit Gate 09:** Real successful upload generates exactly one custom event visible in the correct GA4 property Realtime view; rejected upload generates no success event; analytics failure does not break the app.
+
+---
+
+## Phase 10 of 12 — Complete and demonstrate CI/CD
+
+**Prerequisites:** Phase 03 pipeline skeleton; all application and infrastructure code available.  
+**Objective:** Provide secure, reproducible GitHub Actions planning and deployment for both clouds.
+
+- [ ] **10.01 Harden PR workflow (`.github/workflows/pull-request.yml`)** — On trusted same-repo `pull_request`: run secret scan, Python lint/tests, `npm ci`/typecheck/build, Lambda package build, `terraform fmt`/validate, and remote plans for both app stacks using read-only planning OIDC roles with state lock permissions; run no-cloud checks only on forks.
+- [ ] **10.02 Harden main workflow (`.github/workflows/deploy.yml`)** — On push to `main`: use fresh OIDC sessions, pinned tool/action versions, and concurrency locks; build immutable Lambda package, plan/apply AWS stack, collect nonsecret outputs, plan/apply Azure stack, and deploy backend package (remote build if appropriate for Flex Consumption) + frontend `dist/`.
+- [ ] **10.03 Protect deployment permissions** — Scope workflow permissions to `contents: read` and `id-token: write` only in cloud jobs; bind AWS/Azure deployment trust to `main` or a protected GitHub environment; restrict workflow/deployment edits; keep bootstrap/identity runs as documented privileged operator tasks.
+- [ ] **10.04 Implement smoke tests** — Verify static website HTTP `200`, API health response, and unauthorized dataset endpoint returns `401` (keep authenticated E2E operator-driven with a real user, no stored credentials); publish sanitized test results and deployment URLs.
+- [ ] **10.05 Add rollback & destroy workflows (`.github/workflows/destroy.yml`)** — Document code rollback via commit revert + normal pipeline (reviewing plans instead of auto state rewrites); add manual, protected `workflow_dispatch` destroy for application stacks only with explicit confirmation and plan review (bootstrap cleanup stays an operator task).
+- [ ] **10.06 Produce graded evidence** — Open a real PR with a small nonsecret change; capture passing checks, both Terraform plans, approval/merge, main deployment logs showing OIDC and smoke tests, and confirm post-deployment `terraform plan` has no unexpected drift.
+- [ ] **Exit Gate 10:** Actual PR executes both Terraform plans; merging to `main` triggers successful deployment to AWS and Azure with OIDC only; frontend/backend changes go live; no static cloud access keys exist in GitHub.
+
+---
+
+## Phase 11 of 12 — Run system and rubric verification
+
+**Prerequisites:** Phases 01–10; live environment and demo accounts.  
+**Objective:** Confirm that every mandatory criterion is demonstrably working and collect evidence before submission.
+
+- [ ] **11.01 Run happy-path test** — In an incognito browser sign in as user A; upload minimum test fixture (`age,department,gpa`); observe `PENDING` then `READY`; verify S3 object, Lambda CloudWatch log, and DynamoDB record; download file and compare bytes to original; delete dataset and verify DynamoDB record + S3 object removal.
+- [ ] **11.02 Run negative & security cases** — Test expired/invalid token, wrong audience, missing scope, user B accessing user A's data, oversized CSV, malformed CSV, duplicate S3 event, and deleted-record race; verify S3 anonymous GET fails and Key Vault rejects unauthorized identity; scan source and full Git history for secret patterns.
+- [ ] **11.03 Validate operational behavior** — Confirm real S3 event trigger (not manual Lambda invocation), status/error handling, cloud logs, cold start, polling timeout, and GA4 Realtime custom event; verify no raw CSV contents, secrets, or tokens appear in logs or analytics.
+- [ ] **11.04 Audit IaC and CI** — Run `terraform plan` for each stack, verify remote state and locks, compare live cloud inventory against Terraform state (documenting any unmanaged resources with reasons), and confirm latest PR/main runs used OIDC without leaking credential data.
+- [ ] **11.05 Review cost and limits** — Inspect Azure Cost Management and AWS Billing/Cost Explorer or Free Tier dashboard, budget status, credit usage, and projected charges; reduce log retention or idle resources if needed; record gross and credit-adjusted costs.
+- [ ] **11.06 Document & rehearse recording** — Complete `docs/test-results.md` and `docs/requirements-matrix.md` (with redacted screenshots); verify instructor access to repo and video destination; rehearse demo following the mandatory criteria checklist without exposing keys, tokens, sensitive IDs, user records, or private state.
+- [ ] **Exit Gate 11:** Every mandatory requirement has a passing real-environment test and evidence; no unresolved critical/high security defects; actual cost and credits remain within course limits.
+
+---
+
+## Phase 12 of 12 — Submit, record and tear down
+
+**Prerequisites:** Phase 11 passed; final repository and running system available.  
+**Objective:** Submit a verifiable repository and a maximum ten-minute demo, then remove resources safely.
+
+- [ ] **12.01 Finalize README** — Include purpose, architecture diagram, cloud mapping and rationale, deployed components, deployment/bootstrap commands, configuration, test procedure, cost estimate and actual cost screenshots, manual-resource exceptions, known limitations, member contributions, and video link.
+- [ ] **12.02 Record the demo (≤ 10 minutes)** — Follow target pacing:
+  - `0:00–1:00` — Architecture overview
+  - `1:00–5:00` — Entra sign-in, CSV upload, DynamoDB record, S3 event/Lambda result, GA4 Realtime
+  - `5:00–9:00` — Terraform, remote state, PR plan / main deploy with OIDC, Key Vault metadata
+  - `9:00–9:45` — Actual costs, budget alerts, potential improvements (`15s` buffer)
+- [ ] **12.03 Review and publish video** — Check duration (≤10 min), legibility, audio, and coverage of every criterion; ensure terminal credential output, JWTs, full keys, sensitive account IDs, and private state are hidden; upload as unlisted/shareable and test link in a signed-out browser (or with instructor permissions).
+- [ ] **12.04 Capture final evidence & submit** — Save redacted cost screenshots and test evidence; note deployment commit SHA and recording date; update `README.md` video link and contribution table; verify final commit and instructor repository access; submit per course platform instructions.
+- [ ] **12.05 Destroy application resources** — After recording: disable automatic deployment to prevent recreation; revoke AWS runtime IAM access key, delete Key Vault secret per retention policy, empty app S3 objects/versions and static/deployment blobs as needed, then review and destroy Azure app stack and AWS app stack; remove Entra registrations if dedicated and no longer needed.
+- [ ] **12.06 Clean bootstrap last** — Inspect cloud inventories and residual costs/logs; preserve evidence and migrate state to protected local storage if needed before deleting remote backend; delete remaining project state storage and OIDC roles with privileged identity after app cleanup; keep budget alerts until final billing settles and follow soft-delete/retention rules.
+- [ ] **Exit Gate 12:** Instructor can access repository and ≤10-minute video covering all mandatory criteria; application resources are destroyed; remaining exceptions are justified; final cost/credit usage is verified.
+
+---
+
+## Mandatory Criteria Traceability Checklist
+
+| Criterion | Implementation and Proof | Phases | Done |
+| :--- | :--- | :--- | :---: |
+| **Multi-cloud** | Browser → Azure API → AWS S3/DynamoDB; upload and profile complete across both clouds | 04–08 | [ ] |
+| **Web interface** | Hosted React SPA; real browser dashboard, upload, detail, and delete | 08 | [ ] |
+| **Backend** | Azure Functions HTTP API with authenticated requests; status codes and logs | 06–07 | [ ] |
+| **Database** | DynamoDB persistent owner-scoped metadata; item shown after upload | 04, 06 | [ ] |
+| **Serverless event** | S3 `ObjectCreated` notification invokes Lambda; log and `READY` update from real upload | 04, 11 | [ ] |
+| **Private object storage** | S3 block public access, anonymous access denied; signed download | 04, 06 | [ ] |
+| **Secrets** | Key Vault secret metadata, managed identity access, source/history scan; no value revealed | 05, 11 | [ ] |
+| **Authentication** | Entra login, API access-token validation, failed unauthorized request | 07 | [ ] |
+| **GA4** | `dataset_uploaded` event visible in Realtime after successful upload | 09 | [ ] |
+| **Terraform + remote state** | Both stacks, bootstrap, state backends, plan output, documented exceptions | 03–05, 11 | [ ] |
+| **GitHub Actions + OIDC** | PR checks and both plans; merge-to-main deploy for both providers; OIDC logs | 10 | [ ] |
+| **Cost controls** | Budgets before resources, estimate, actual screenshots, credits, and teardown | 01, 11–12 | [ ] |
+| **Submission** | Repository access, README, member contributions, video ≤10 minutes | 12 | [ ] |
+
+### Minimum Live-Demo Test Dataset Fixture
+
+```csv
+age,department,gpa
+20,CS,3.2
+21,Math,
+,CS,3.7
+```
+
+- **Expected profile:** `3` data rows, `3` columns, `age` missing = `33.33%`, `department` missing = `0%`, `gpa` missing = `33.33%`.
+- **Verification:** Compare downloaded file bytes to the original fixture, then delete and confirm absence in both DynamoDB and S3.

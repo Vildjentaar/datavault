@@ -1,0 +1,24 @@
+[project]
+name = "datavault"
+version = "0.1.0"
+description = "DataVault multi-cloud dataset management backend and CSV profiler"
+requires-python = ">=3.12,<3.13"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["backend", "functions", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["function_app", "profiler"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+pythonpath = [".", "backend", "functions/dataset_profiler"]
+addopts = "-q"
