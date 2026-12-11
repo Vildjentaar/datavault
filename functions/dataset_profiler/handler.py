@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 from urllib.parse import unquote_plus
 
@@ -69,6 +70,17 @@ def _sanitize_error(message: str) -> str:
     return cleaned[:MAX_ERROR_MESSAGE_LENGTH]
 
 
+def _to_dynamodb_compatible(value: Any) -> Any:
+    """Convert floats to Decimal because the boto3 DynamoDB resource rejects float."""
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, dict):
+        return {key: _to_dynamodb_compatible(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_dynamodb_compatible(item) for item in value]
+    return value
+
+
 def _parse_object_key(key: str) -> tuple[str, str]:
     parts = key.split("/")
     if len(parts) != 3 or parts[0] != UPLOADS_PREFIX.rstrip("/") or not parts[1] or not parts[2]:
@@ -100,7 +112,7 @@ def _update_status(
         set_parts.append("#profile = :profile")
         set_parts.append("size_bytes = :size_bytes")
         names["#profile"] = "profile"
-        values[":profile"] = profile
+        values[":profile"] = _to_dynamodb_compatible(profile)
         values[":size_bytes"] = profile["size_bytes"]
 
     if error_message is not None:
