@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -95,6 +96,9 @@ def test_valid_csv_marks_record_ready(monkeypatch: pytest.MonkeyPatch) -> None:
     profile = call["ExpressionAttributeValues"][":profile"]
     assert profile["row_count"] == 3
     assert profile["column_count"] == 3
+    by_name = {column["name"]: column for column in profile["columns"]}
+    assert by_name["age"]["missing_pct"] == Decimal("33.33")
+    assert by_name["department"]["missing_pct"] == Decimal("0.0")
     assert call["ExpressionAttributeValues"][":size_bytes"] == len(payload)
 
 
