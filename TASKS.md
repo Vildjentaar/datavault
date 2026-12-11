@@ -186,13 +186,13 @@ The authoritative plan is the **condensed six-phase** structure (Revision 2.0). 
 **Prerequisites:** Phases 01–10; live environment and demo accounts.  
 **Objective:** Confirm that every mandatory criterion is demonstrably working and collect evidence before submission.
 
-- [ ] **11.01 Run happy-path test** — In an incognito browser sign in as user A; upload minimum test fixture (`age,department,gpa`); observe `PENDING` then `READY`; verify S3 object, Lambda CloudWatch log, and DynamoDB record; download file and compare bytes to original; delete dataset and verify DynamoDB record + S3 object removal.
-- [ ] **11.02 Run negative & security cases** — Test expired/invalid token, wrong audience, missing scope, user B accessing user A's data, oversized CSV, malformed CSV, duplicate S3 event, and deleted-record race; verify S3 anonymous GET fails and Key Vault rejects unauthorized identity; scan source and full Git history for secret patterns.
-- [ ] **11.03 Validate operational behavior** — Confirm real S3 event trigger (not manual Lambda invocation), status/error handling, cloud logs, cold start, polling timeout, and GA4 Realtime custom event; verify no raw CSV contents, secrets, or tokens appear in logs or analytics.
-- [ ] **11.04 Audit IaC and CI** — Run `terraform plan` for each stack, verify remote state and locks, compare live cloud inventory against Terraform state (documenting any unmanaged resources with reasons), and confirm latest PR/main runs used OIDC without leaking credential data.
-- [ ] **11.05 Review cost and limits** — Inspect Azure Cost Management and AWS Billing/Cost Explorer or Free Tier dashboard, budget status, credit usage, and projected charges; reduce log retention or idle resources if needed; record gross and credit-adjusted costs. Treat the original USD 0.05–1.60/month estimate as unverified and obtain account-specific estimates plus actuals.
-- [ ] **11.06 Document & rehearse recording** — Complete `docs/test-results.md` and `docs/requirements-matrix.md` (with redacted screenshots); verify instructor access to repo and video destination; rehearse demo following the mandatory criteria checklist without exposing keys, tokens, sensitive IDs, user records, or private state.
-- [ ] **Exit Gate 11:** Every mandatory requirement has a passing real-environment test and evidence; no unresolved critical/high security defects; actual cost and credits remain within course limits.
+- [ ] **11.01 Run happy-path test** *(API-level live workflow passed in the Phase 07 harness: upload → `READY` → byte-equal download → delete. Incognito browser sign-in and the UI steps remain outstanding.)*
+- [ ] **11.02 Run negative & security cases** *(Automated: expired/invalid token, wrong audience, missing scope, oversized/malformed CSV, duplicate S3 event, deleted-record race; anonymous S3 GET returns `403`; Gitleaks passes. Live cross-user isolation and an unauthorized-identity Key Vault test remain outstanding.)*
+- [ ] **11.03 Validate operational behavior** *(Verified: real S3 trigger, status/error handling, cloud logs, polling-timeout code and no raw CSV contents in logs. GA4 Realtime and analytics payload inspection remain outstanding.)*
+- [x] **11.04 Audit IaC and CI** — AWS, Azure and identity plans report no changes; remote state is private, encrypted and versioned; live inventory matches Terraform state; latest OIDC runs contain no credential data.
+- [ ] **11.05 Review cost and limits** *(AWS: USD 0 actual cost reported, two USD 5 budgets. Azure: Cost Management returned `429` and the budget API returned none, so Azure actuals and the overall USD 30 limit remain unconfirmed operator tasks.)*
+- [ ] **11.06 Document & rehearse recording** *(Assessment matrix and operator checklist are now in README.md. No recording was created or rehearsed; instructor access and video destination are not verified.)*
+- [ ] **Exit Gate 11:** *(Open.)* Browser, GA4 Realtime/payload, Azure cost and optional live cross-user verification remain operator tasks. No simulated evidence is used.
 
 ---
 
