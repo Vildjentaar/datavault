@@ -32,6 +32,20 @@ No static cloud credentials or client secrets are stored in GitHub. All cloud au
 
 ## 3. Operator Bootstrap & State Migration Procedure (`3.02`, `3.06`)
 
+### Budget State Import (Optional)
+
+Phase 01 created the USD 5 budget alerts directly in each provider portal. Both bootstrap stacks default `manage_budget = false`, so applying them never deletes, duplicates, or overwrites those portal budgets. To bring an existing budget under Terraform management, set `manage_budget = true` and at least one `alert_emails` value in the stack's local `terraform.tfvars`, then import it **before** the first apply:
+
+```powershell
+# Azure (count index [0] is required because the resource uses count)
+terraform -chdir=infra/bootstrap/azure import 'azurerm_consumption_budget_subscription.monthly_cost[0]' '/subscriptions/<SUBSCRIPTION_ID>/providers/Microsoft.Consumption/budgets/<PORTAL_BUDGET_NAME>'
+
+# AWS (count index [0] is required because the resource uses count)
+terraform -chdir=infra/bootstrap/aws import 'aws_budgets_budget.monthly_cost[0]' '<AWS_ACCOUNT_ID>:<PORTAL_BUDGET_NAME>'
+```
+
+Otherwise keep `manage_budget = false`; the portal budgets remain active and untouched.
+
 ### A. Bootstrap AWS & Migrate Local State (Local PowerShell)
 
 ```powershell

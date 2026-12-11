@@ -51,11 +51,16 @@ Budget-only Terraform bootstrap stacks are committed in:
 
 ### Current Budget Status
 - [x] **Azure Monthly Budget Alert (USD 5/month):** Configured in Azure Portal.
-  - *Terraform Import Note (Phase 03):* Import into Terraform remote state during Phase 03 bootstrap via:
+  - *Terraform Import Note (Phase 03):* To bring the portal-created budget under Terraform management, set `manage_budget = true` and `alert_emails = ["<email>"]` in the local `terraform.tfvars`, then import it during the Phase 03 bootstrap:
     ```bash
-    terraform -chdir=infra/bootstrap/azure import azurerm_consumption_budget_subscription.monthly_cost /subscriptions/<SUBSCRIPTION_ID>/providers/Microsoft.Consumption/budgets/<PORTAL_BUDGET_NAME>
+    terraform -chdir=infra/bootstrap/azure import 'azurerm_consumption_budget_subscription.monthly_cost[0]' /subscriptions/<SUBSCRIPTION_ID>/providers/Microsoft.Consumption/budgets/<PORTAL_BUDGET_NAME>
     ```
+    Leave `manage_budget = false` (the default) to keep the portal-created budget unmanaged.
 - [x] **AWS Monthly Budget Alert (USD 5/month):** Configured (actual-spend alerts at `50%` and `100%`; `enable_forecast_alert = false` for new account if insufficient billing history).
+  - *Terraform Import Note (Phase 03):* To manage the existing budget in Terraform, set `manage_budget = true` and `alert_emails = ["<email>"]`, then:
+    ```bash
+    terraform -chdir=infra/bootstrap/aws import 'aws_budgets_budget.monthly_cost[0]' <AWS_ACCOUNT_ID>:<PORTAL_BUDGET_NAME>
+    ```
 - [ ] **Redacted Evidence Captured:** Place redacted screenshots (account IDs, emails, and billing identifiers masked) in `docs/evidence/`:
   - `docs/evidence/phase01-azure-budget-redacted.png`
   - `docs/evidence/phase01-aws-budget-redacted.png`
