@@ -34,6 +34,21 @@ export function storeConsent(consent: "granted" | "denied"): void {
   }
 }
 
+/**
+ * Google's gtag protocol expects the JavaScript `arguments` object, not an
+ * array. gtag.js only dispatches commands that satisfy its Arguments check.
+ */
+function defaultGtag(): void {
+  // gtag.js dispatches commands only when the dataLayer entry is an Arguments object.
+  // eslint-disable-next-line prefer-rest-params
+  window.dataLayer?.push(arguments as unknown as unknown[]);
+}
+
+function sanitizedPageLocation(): string {
+  // Hash routes carry dataset identifiers, so only origin + pathname is shared.
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
 export function initializeAnalytics(measurementId: string, consentGranted: boolean): void {
   if (!consentGranted || !isValidMeasurementId(measurementId)) {
     return;
@@ -45,15 +60,29 @@ export function initializeAnalytics(measurementId: string, consentGranted: boole
   activeMeasurementId = measurementId;
   analyticsEnabled = true;
   window.dataLayer = window.dataLayer ?? [];
-  window.gtag =
-    window.gtag ??
-    ((...args: unknown[]) => {
-      window.dataLayer?.push(args);
-    });
+  window.gtag = window.gtag ?? defaultGtag;
 
+  window.gtag("consent", "default", {
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+    analytics_storage: "denied",
+  });
   window.gtag("js", new Date());
-  // Dataset detail URLs contain identifiers, so automatic page views stay off.
-  window.gtag("config", measurementId, { send_page_view: false });
+  window.gtag("config", measurementId, {
+    send_page_view: false,
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false,
+    ads_data_redaction: true,
+    page_location: sanitizedPageLocation(),
+    page_title: "DataVault",
+  });
+  window.gtag("consent", "update", {
+    analytics_storage: "granted",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+  });
 
   const selector = `script[data-datavault-ga="${measurementId}"]`;
   if (!document.querySelector(selector)) {
