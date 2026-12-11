@@ -13,7 +13,7 @@ src = ["backend", "functions", "tests"]
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["function_app", "profiler"]
+known-first-party = ["function_app", "handler", "profiler"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
