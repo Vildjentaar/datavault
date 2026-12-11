@@ -216,4 +216,5 @@ jobs:
         run: |
           terraform -chdir=infra/azure plan -input=false -no-color \
             -var="azure_location=${{ vars.AZURE_LOCATION || 'swedencentral' }}" \
-            -var="resource_group_name=${{ vars.AZURE_APP_RESOURCE_GROUP || 'rg-datavault-prod-app' }}"
+            -var="resource_group_name=${{ vars.AZURE_APP_RESOURCE_GROUP || 'rg-datavault-prod-app' }}" \
+            -var="deploy_principal_id=${{ vars.AZURE_OIDC_DEPLOY_PRINCIPAL_ID }}"
