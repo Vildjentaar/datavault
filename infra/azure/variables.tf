@@ -51,3 +51,15 @@ variable "deploy_principal_id" {
   type        = string
   default     = null
 }
+
+variable "entra_tenant_id" {
+  description = "Microsoft Entra tenant that issues access tokens (defaults to the current subscription tenant)."
+  type        = string
+  default     = null
+}
+
+variable "entra_api_client_id" {
+  description = "Application (client) ID of the datavault-api registration; empty keeps dataset routes closed."
+  type        = string
+  default     = ""
+}

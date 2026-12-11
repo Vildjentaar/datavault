@@ -17,7 +17,10 @@ variable "tenant_id" {
 }
 
 variable "spa_redirect_uris" {
-  description = "Exact redirect URIs for the SPA registration (update with Azure static website HTTPS origin after Phase 05)."
+  description = "Exact SPA redirect URIs: deployed static website plus local Vite development origin."
   type        = list(string)
-  default     = ["http://localhost:5173"]
+  default = [
+    "https://stdatavaultwebca7926.z1.web.core.windows.net/",
+    "http://localhost:5173/",
+  ]
 }
