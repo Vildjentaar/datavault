@@ -35,12 +35,14 @@ resource "azurerm_function_app_flex_consumption" "api" {
   }
 
   app_settings = {
-    KEY_VAULT_URI           = azurerm_key_vault.main.vault_uri
-    AWS_RUNTIME_SECRET_NAME = "aws-runtime-credentials"
-    AWS_REGION              = var.aws_region
-    DATAVAULT_S3_BUCKET     = var.aws_s3_bucket_name
-    DATAVAULT_TABLE_NAME    = var.aws_dynamodb_table_name
-    AZURE_CLIENT_ID         = azurerm_user_assigned_identity.functions.client_id
+    KEY_VAULT_URI               = azurerm_key_vault.main.vault_uri
+    AWS_RUNTIME_SECRET_NAME     = "aws-runtime-credentials"
+    AWS_REGION                  = var.aws_region
+    DATAVAULT_S3_BUCKET         = var.aws_s3_bucket_name
+    DATAVAULT_TABLE_NAME        = var.aws_dynamodb_table_name
+    AZURE_CLIENT_ID             = azurerm_user_assigned_identity.functions.client_id
+    FUNCTIONS_WORKER_RUNTIME    = "python"
+    FUNCTIONS_EXTENSION_VERSION = "~4"
   }
 
   site_config {
