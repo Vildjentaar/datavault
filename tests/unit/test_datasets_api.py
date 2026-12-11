@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError
 
 import function_app
 from config import Settings
+from errors import ForbiddenError
 from identity import Identity
 from services import datasets
 
@@ -246,6 +247,18 @@ def test_dataset_routes_require_identity() -> None:
 
     assert response.status_code == 401
     assert _body(response)["error"] == "unauthenticated"
+
+
+def test_dataset_routes_return_403_for_missing_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _forbidden(req: Any) -> Identity:
+        del req
+        raise ForbiddenError()
+
+    monkeypatch.setattr(function_app, "resolve_identity", _forbidden)
+    response = function_app.datasets_route(FakeRequest(method="GET"))
+
+    assert response.status_code == 403
+    assert _body(response)["error"] == "forbidden"
 
 
 def test_upload_creates_pending_record_before_s3_object(

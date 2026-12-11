@@ -41,10 +41,23 @@ resource "azurerm_function_app_flex_consumption" "api" {
     DATAVAULT_S3_BUCKET     = var.aws_s3_bucket_name
     DATAVAULT_TABLE_NAME    = var.aws_dynamodb_table_name
     AZURE_CLIENT_ID         = azurerm_user_assigned_identity.functions.client_id
+    ENTRA_TENANT_ID = (
+      var.entra_tenant_id != null
+      ? var.entra_tenant_id
+      : data.azurerm_client_config.current.tenant_id
+    )
+    ENTRA_API_CLIENT_ID = var.entra_api_client_id
   }
 
   site_config {
     minimum_tls_version = "1.2"
+
+    cors {
+      allowed_origins = [
+        trimsuffix(azurerm_storage_account.web.primary_web_endpoint, "/"),
+        "http://localhost:5173",
+      ]
+    }
   }
 
   tags = local.common_tags
