@@ -62,6 +62,28 @@ variable "github_repo" {
   }
 }
 
+variable "github_owner_id" {
+  description = "Immutable numeric GitHub owner ID used in OIDC subject claims (repo:owner@ID/repo@ID)."
+  type        = string
+  default     = "179637825"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_owner_id))
+    error_message = "github_owner_id must be the numeric immutable GitHub owner ID."
+  }
+}
+
+variable "github_repo_id" {
+  description = "Immutable numeric GitHub repository ID used in OIDC subject claims (repo:owner@ID/repo@ID)."
+  type        = string
+  default     = "1492598056"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_repo_id))
+    error_message = "github_repo_id must be the numeric immutable GitHub repository ID."
+  }
+}
+
 variable "create_github_oidc_provider" {
   description = "Create the GitHub Actions IAM OIDC provider in this AWS account (set false and provide existing_github_oidc_provider_arn if one already exists)."
   type        = bool
