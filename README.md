@@ -7,7 +7,7 @@ Multi-cloud dataset management application built on **Azure** (React SPA static 
 Initialized from [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf).  
 Progress is tracked against the authoritative [condensed six-phase plan](./DataVault_Implementation_Plan_Condensed.pdf) (Revision 2.0) in [TASKS.md](./TASKS.md), with the detailed 12-phase checklist as its decomposition.
 
-Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler. Phase 05 (Azure application infrastructure) is deployed: static website hosting, a Flex Consumption Python API with a user-assigned managed identity, and an RBAC Key Vault. The AWS runtime credential lives only in Key Vault. Phase 06 (backend REST API) is implemented: dataset upload/list/detail/download/delete with owner-scoped storage operations, a centralized identity boundary, and unit plus live integration coverage. Phase 07 (Microsoft Entra ID authentication) is deployed: the API validates real user access tokens and derives ownership only from `tid:oid`; the hosted MSAL interface at `https://stdatavaultwebca7926.z1.web.core.windows.net/` supports sign-in, API token acquisition and sign-out.
+Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler. Phase 05 (Azure application infrastructure) is deployed: static website hosting, a Flex Consumption Python API with a user-assigned managed identity, and an RBAC Key Vault. The AWS runtime credential lives only in Key Vault. Phase 06 (backend REST API) is implemented: dataset upload/list/detail/download/delete with owner-scoped storage operations, a centralized identity boundary, and unit plus live integration coverage. Phase 07 (Microsoft Entra ID authentication) is deployed: the API validates real user access tokens and derives ownership only from `tid:oid`; the hosted MSAL interface at `https://stdatavaultwebca7926.z1.web.core.windows.net/` supports sign-in, API token acquisition and sign-out. Phase 08 (frontend) is deployed: login, dataset dashboard and detail views with upload, pagination, polling, download and delete. Interactive browser sign-in verification is pending a local operator.
 
 ### Runtime credential (operator task)
 
@@ -23,6 +23,16 @@ The Function App reads `aws-runtime-credentials` from Key Vault through its mana
 - SPA registration `datavault-spa` (`e6aafbb2-c2e3-4093-83ad-840200ad5723`), redirect URIs `https://stdatavaultwebca7926.z1.web.core.windows.net/` and `http://localhost:5173/`.
 - Frontend build variables: `VITE_API_BASE_URL`, `VITE_TENANT_ID`, `VITE_SPA_CLIENT_ID`, `VITE_API_SCOPE`.
 - The `infra/identity/` stack is applied by an authorized operator with remote state; neither registration has a client secret.
+
+### Browser verification (local operator)
+
+Open `https://stdatavaultwebca7926.z1.web.core.windows.net/` in a private window and sign in with a permitted Entra account. Then:
+
+1. Upload `tests/fixtures/valid_demo.csv`; wait for `READY` (3 rows, 3 columns; `age`/`gpa` 33.33%, `department` 0%).
+2. Download the dataset and compare bytes with the original (for example `certutil -hashfile <file> SHA256`).
+3. Delete the dataset and confirm it disappears from the list.
+4. Upload `tests/fixtures/malformed.csv` and confirm a `FAILED` status with a sanitized message.
+5. Sign out and confirm the dashboard is no longer shown.
 
 ## Repository Layout
 
