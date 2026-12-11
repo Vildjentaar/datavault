@@ -5,12 +5,12 @@ data "archive_file" "lambda" {
 
   source {
     filename = "profiler.py"
-    content  = file("${path.module}/../../functions/dataset_profiler/profiler.py")
+    content  = replace(file("${path.module}/../../functions/dataset_profiler/profiler.py"), "\r\n", "\n")
   }
 
   source {
     filename = "handler.py"
-    content  = file("${path.module}/../../functions/dataset_profiler/handler.py")
+    content  = replace(file("${path.module}/../../functions/dataset_profiler/handler.py"), "\r\n", "\n")
   }
 }
 
