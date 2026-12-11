@@ -1,6 +1,6 @@
 project_name                = "datavault"
 environment                 = "prod"
-aws_region                  = "eu-central-1"
+aws_region                  = "eu-north-1"
 manage_budget               = false
 monthly_budget_usd          = "5.0"
 alert_emails                = []

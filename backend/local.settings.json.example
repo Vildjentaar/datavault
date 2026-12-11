@@ -4,7 +4,7 @@
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "FUNCTIONS_WORKER_RUNTIME": "python",
     "KEY_VAULT_URI": "https://example-vault.vault.azure.net/",
-    "AWS_REGION": "eu-central-1",
+    "AWS_REGION": "eu-north-1",
     "S3_BUCKET_NAME": "example-datavault-bucket",
     "DYNAMODB_TABLE_NAME": "datavault-datasets",
     "ENTRA_TENANT_ID": "00000000-0000-0000-0000-000000000000",

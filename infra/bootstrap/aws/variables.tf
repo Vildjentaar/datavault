@@ -13,7 +13,7 @@ variable "environment" {
 variable "aws_region" {
   description = "Primary AWS region for DataVault resources."
   type        = string
-  default     = "eu-central-1"
+  default     = "eu-north-1"
 }
 
 variable "manage_budget" {
