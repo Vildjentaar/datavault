@@ -5,13 +5,13 @@ Multi-cloud dataset management application built on **Azure** (React SPA static 
 ## Project Status
 
 Initialized from [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf).  
-Track progress in [TASKS.md](./TASKS.md).
+Progress is tracked against the authoritative [condensed six-phase plan](./DataVault_Implementation_Plan_Condensed.pdf) (Revision 2.0) in [TASKS.md](./TASKS.md), with the detailed 12-phase checklist as its decomposition.
 
 ## Repository Layout
 
 ```text
 .
-├── .github/workflows/          # GitHub Actions PR, deploy, and destroy workflows
+├── .github/workflows/          # GitHub Actions PR and deploy workflows (manual reviewed destroy)
 ├── backend/                    # Azure Functions Python v2 REST API
 ├── docs/                       # Environment evidence, architecture, contracts, verification
 ├── frontend/                   # React / TypeScript / Vite SPA
@@ -27,13 +27,15 @@ Track progress in [TASKS.md](./TASKS.md).
 │   ├── fixtures/               # Synthetic CSV test fixtures (no PII)
 │   ├── integration/            # Live cloud integration tests
 │   └── unit/                   # Unit tests for API and Lambda profiler
-├── TASKS.md                    # 12-phase implementation checklist
-└── DataVault_Cloud_Computing_Implementation_Plan.pdf
+├── TASKS.md                    # Condensed 6-phase checklist + detailed 12-phase tasks
+├── DataVault_Cloud_Computing_Implementation_Plan.pdf
+└── DataVault_Implementation_Plan_Condensed.pdf
 ```
 
 ## Key Documentation
 
-- [TASKS.md](./TASKS.md) — Phase-by-phase implementation checklist and exit gates
+- [TASKS.md](./TASKS.md) — Authoritative condensed 6-phase roadmap with the detailed 12-phase decomposition and exit gates
+- [DataVault_Implementation_Plan_Condensed.pdf](./DataVault_Implementation_Plan_Condensed.pdf) — Condensed implementation plan, Revision 2.0 (11 Dec 2026)
 - [docs/environment.md](./docs/environment.md) — Tooling versions, selected regions, account checks, and budget alerts
 - [docs/architecture.md](./docs/architecture.md) — Multi-cloud service boundaries and resource ownership
 - [docs/bootstrap-oidc.md](./docs/bootstrap-oidc.md) — Phase 03 remote state migration, OIDC trust matrix, and CI variables

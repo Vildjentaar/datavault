@@ -1,8 +1,10 @@
 # DataVault Implementation Task List
 
-Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf) (Version 1.0 | 10 December 2026)
+Source plan: [DataVault_Implementation_Plan_Condensed.pdf](./DataVault_Implementation_Plan_Condensed.pdf) (**Revision 2.0 | 11 December 2026 — authoritative**).  
+Detailed reference: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf) (Version 1.0 | 10 December 2026).
 
 > **Guardrails & Operating Rules**
+> - The authoritative grading contract is the **condensed six-phase plan** (Revision 2.0). The 12-phase checklist below is its detailed decomposition; report progress against both.
 > - Complete phases **in order** and treat each **Exit Gate** as a strict stop/go checkpoint.
 > - **Do not provision cloud resources** until both account budgets (USD 5/account) and entitlement checks are complete (Phase 1).
 > - Keep total project cost **below USD 30** using permitted free tiers, offers, and credits.
@@ -14,17 +16,20 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ## Roadmap Overview
 
-| Phases | Workstream | Milestone |
-| :--- | :--- | :--- |
-| 01–03 | Environment, repository, Terraform bootstrap | Budgets, state, OIDC and initial CI skeleton |
-| 04–05 | AWS and Azure infrastructure | Real event processing, secure API hosting |
-| 06–09 | Backend, identity, frontend, analytics | Authenticated full upload-to-profile workflow |
-| 10–11 | Complete CI/CD and integration tests | PR plan, main deployment, security and rubric verification |
-| 12 | Submission and teardown | Repository, ≤10-minute recording, actual cost evidence |
+The authoritative plan is the **condensed six-phase** structure (Revision 2.0). The detailed 12-phase checklist below decomposes it into executable tasks.
+
+| Condensed phase (Rev 2.0) | Detailed phases | Workstream | Milestone |
+| :--- | :--- | :--- | :--- |
+| **1 — Accounts, repository, deployment bootstrap** | 01–03 | Budgets, tools, repo, Terraform remote state, GitHub OIDC | Both clouds accessible, budgets active, remote state + OIDC CI |
+| **2 — Deploy AWS and Azure infrastructure** | 04–05 | Private S3/DynamoDB/Lambda; static website, Functions, Key Vault | Real S3→Lambda path, keyless Azure hosting, health endpoint |
+| **3 — Implement API and event processing** | 04.03–04.05, 06 | Functions HTTP API + Lambda profiler | Upload→PENDING→READY→download/delete with owner isolation |
+| **4 — Authentication, browser UI, analytics** | 07–09 | Entra SPA/API, React UI, GA4 | Real sign-in, full hosted workflow, `dataset_uploaded` in Realtime |
+| **5 — Complete GitHub Actions CI/CD** | 10 | PR plans + main deploy, OIDC only, health checks | Trusted PR plans both stacks; merge deploys both clouds |
+| **6 — Demonstrate, submit, clean up** | 11–12 | Evidence matrix, costs, video, teardown | Every rubric item evidenced; ≤10-minute video; resources destroyed |
 
 ---
 
-## Phase 01 of 12 — Prepare accounts and tools
+## Phase 01 of 12 — Prepare accounts and tools *(Condensed Phase 1)*
 
 **Prerequisites:** Project instructions and access to a Windows development computer.  
 **Objective:** Confirm eligibility, permissions, and cost controls before creating any application infrastructure.
@@ -40,7 +45,7 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 02 of 12 — Initialize repository and contracts
+## Phase 02 of 12 — Initialize repository and contracts *(Condensed Phase 1)*
 
 **Prerequisites:** Phase 01 complete; GitHub access available.  
 **Objective:** Establish a reproducible monorepo, development conventions, and explicit application interfaces.
@@ -55,7 +60,7 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 03 of 12 — Bootstrap Terraform and OIDC
+## Phase 03 of 12 — Bootstrap Terraform and OIDC *(Condensed Phase 1)*
 
 **Prerequisites:** Phases 01–02; privileged Azure and AWS bootstrap identities.  
 **Objective:** Make Terraform state remote and encrypted, then establish trusted automated planning and deployment.
@@ -70,7 +75,7 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 04 of 12 — Provision AWS data services
+## Phase 04 of 12 — Provision AWS data services *(Condensed Phase 2)*
 
 **Prerequisites:** Phase 03; AWS application stack and initial CI deploy workflow.  
 **Objective:** Deploy the private data layer and demonstrate a real S3 event invoking Lambda.
@@ -86,12 +91,12 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 05 of 12 — Provision Azure application services
+## Phase 05 of 12 — Provision Azure application services *(Condensed Phase 2)*
 
 **Prerequisites:** Phase 03, AWS outputs from Phase 04; approved regions and service permissions.  
 **Objective:** Deploy a low-cost frontend/API hosting layer with managed identity and a real secret vault.
 
-- [ ] **5.01 Provision hosting** — Terraform a dedicated storage account with static website enabled (`index.html`), a separate private Functions host/deployment storage account/container, Flex Consumption service plan, and Python Function App (always-ready instances = `0`, max instance count within platform limits; confirm provider support).
+- [ ] **5.01 Provision hosting** — Terraform a dedicated storage account with static website enabled (`index.html`; anonymous read limited to the `$web` endpoint), a separate private Functions host/deployment storage account/container, Flex Consumption service plan, and Python Function App (always-ready instances = `0`, max instance count within platform limits; confirm provider support).
 - [ ] **5.02 Configure keyless storage access** — Configure a user-assigned managed identity for Functions deployment and host storage with required storage data-plane RBAC roles and identity-based `AzureWebJobsStorage` settings; verify no storage connection strings are injected; grant least-privilege scopes and allow propagation time.
 - [ ] **5.03 Create Key Vault** — Enable Azure RBAC, soft delete, and appropriate retention; assign Function managed identity `Key Vault Secrets User` and designated operator `Key Vault Secrets Officer`; avoid unnecessary costly private endpoints while restricting unauthenticated data-plane access.
 - [ ] **5.04 Insert AWS runtime credential safely** — Using a trusted local operator and secure SDK/script, create an IAM access key for the restricted AWS runtime user and write the key pair immediately as a Key Vault secret (e.g., `aws-runtime-credentials` JSON); keep values in process memory only (no stdout, command args, temp files, CI logs, or Terraform state); delete/revoke if insertion fails and document manual issuance exception.
@@ -101,7 +106,7 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 06 of 12 — Implement the Azure backend
+## Phase 06 of 12 — Implement the Azure backend *(Condensed Phase 3)*
 
 **Prerequisites:** Phases 04–05; data contracts and Key Vault access established.  
 **Objective:** Implement a small REST API with robust storage operations and a testable authentication boundary.
@@ -116,7 +121,7 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 07 of 12 — Integrate Microsoft Entra ID
+## Phase 07 of 12 — Integrate Microsoft Entra ID *(Condensed Phase 4)*
 
 **Prerequisites:** Phase 05 hosting origin; Phase 06 API boundary; tenant authorization.  
 **Objective:** Require a real Microsoft sign-in and verify access tokens at every protected backend endpoint.
@@ -131,7 +136,7 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 08 of 12 — Build the browser interface
+## Phase 08 of 12 — Build the browser interface *(Condensed Phase 4)*
 
 **Prerequisites:** Phases 06–07; authenticated API ready.  
 **Objective:** Deliver a usable three-view application and an observable asynchronous upload workflow.
@@ -146,7 +151,7 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 09 of 12 — Configure Google Analytics 4
+## Phase 09 of 12 — Configure Google Analytics 4 *(Condensed Phase 4)*
 
 **Prerequisites:** Phase 08 browser deployment and a Google account with Analytics access.  
 **Objective:** Track a meaningful custom event and verify it in the actual GA4 Realtime view.
@@ -161,7 +166,7 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 
 ---
 
-## Phase 10 of 12 — Complete and demonstrate CI/CD
+## Phase 10 of 12 — Complete and demonstrate CI/CD *(Condensed Phase 5)*
 
 **Prerequisites:** Phase 03 pipeline skeleton; all application and infrastructure code available.  
 **Objective:** Provide secure, reproducible GitHub Actions planning and deployment for both clouds.
@@ -170,13 +175,13 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 - [ ] **10.02 Harden main workflow (`.github/workflows/deploy.yml`)** — On push to `main`: use fresh OIDC sessions, pinned tool/action versions, and concurrency locks; build immutable Lambda package, plan/apply AWS stack, collect nonsecret outputs, plan/apply Azure stack, and deploy backend package (remote build if appropriate for Flex Consumption) + frontend `dist/`.
 - [ ] **10.03 Protect deployment permissions** — Scope workflow permissions to `contents: read` and `id-token: write` only in cloud jobs; bind AWS/Azure deployment trust to `main` or a protected GitHub environment; restrict workflow/deployment edits; keep bootstrap/identity runs as documented privileged operator tasks.
 - [ ] **10.04 Implement smoke tests** — Verify static website HTTP `200`, API health response, and unauthorized dataset endpoint returns `401` (keep authenticated E2E operator-driven with a real user, no stored credentials); publish sanitized test results and deployment URLs.
-- [ ] **10.05 Add rollback & destroy workflows (`.github/workflows/destroy.yml`)** — Document code rollback via commit revert + normal pipeline (reviewing plans instead of auto state rewrites); add manual, protected `workflow_dispatch` destroy for application stacks only with explicit confirmation and plan review (bootstrap cleanup stays an operator task).
+- [ ] **10.05 Document rollback & manual destroy** — Keep exactly two essential workflows (`pull-request.yml` and `deploy.yml`). Document code rollback as a reviewed commit revert followed by the normal deployment pipeline (never automatic state rewrites), and document a reviewed manual `terraform plan`/`terraform apply -destroy` for application stacks only. Do not add a separate destroy pipeline; bootstrap cleanup remains a privileged operator task.
 - [ ] **10.06 Produce graded evidence** — Open a real PR with a small nonsecret change; capture passing checks, both Terraform plans, approval/merge, main deployment logs showing OIDC and smoke tests, and confirm post-deployment `terraform plan` has no unexpected drift.
 - [ ] **Exit Gate 10:** Actual PR executes both Terraform plans; merging to `main` triggers successful deployment to AWS and Azure with OIDC only; frontend/backend changes go live; no static cloud access keys exist in GitHub.
 
 ---
 
-## Phase 11 of 12 — Run system and rubric verification
+## Phase 11 of 12 — Run system and rubric verification *(Condensed Phase 6)*
 
 **Prerequisites:** Phases 01–10; live environment and demo accounts.  
 **Objective:** Confirm that every mandatory criterion is demonstrably working and collect evidence before submission.
@@ -185,23 +190,23 @@ Source plan: [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Clo
 - [ ] **11.02 Run negative & security cases** — Test expired/invalid token, wrong audience, missing scope, user B accessing user A's data, oversized CSV, malformed CSV, duplicate S3 event, and deleted-record race; verify S3 anonymous GET fails and Key Vault rejects unauthorized identity; scan source and full Git history for secret patterns.
 - [ ] **11.03 Validate operational behavior** — Confirm real S3 event trigger (not manual Lambda invocation), status/error handling, cloud logs, cold start, polling timeout, and GA4 Realtime custom event; verify no raw CSV contents, secrets, or tokens appear in logs or analytics.
 - [ ] **11.04 Audit IaC and CI** — Run `terraform plan` for each stack, verify remote state and locks, compare live cloud inventory against Terraform state (documenting any unmanaged resources with reasons), and confirm latest PR/main runs used OIDC without leaking credential data.
-- [ ] **11.05 Review cost and limits** — Inspect Azure Cost Management and AWS Billing/Cost Explorer or Free Tier dashboard, budget status, credit usage, and projected charges; reduce log retention or idle resources if needed; record gross and credit-adjusted costs.
+- [ ] **11.05 Review cost and limits** — Inspect Azure Cost Management and AWS Billing/Cost Explorer or Free Tier dashboard, budget status, credit usage, and projected charges; reduce log retention or idle resources if needed; record gross and credit-adjusted costs. Treat the original USD 0.05–1.60/month estimate as unverified and obtain account-specific estimates plus actuals.
 - [ ] **11.06 Document & rehearse recording** — Complete `docs/test-results.md` and `docs/requirements-matrix.md` (with redacted screenshots); verify instructor access to repo and video destination; rehearse demo following the mandatory criteria checklist without exposing keys, tokens, sensitive IDs, user records, or private state.
 - [ ] **Exit Gate 11:** Every mandatory requirement has a passing real-environment test and evidence; no unresolved critical/high security defects; actual cost and credits remain within course limits.
 
 ---
 
-## Phase 12 of 12 — Submit, record and tear down
+## Phase 12 of 12 — Submit, record and tear down *(Condensed Phase 6)*
 
 **Prerequisites:** Phase 11 passed; final repository and running system available.  
 **Objective:** Submit a verifiable repository and a maximum ten-minute demo, then remove resources safely.
 
 - [ ] **12.01 Finalize README** — Include purpose, architecture diagram, cloud mapping and rationale, deployed components, deployment/bootstrap commands, configuration, test procedure, cost estimate and actual cost screenshots, manual-resource exceptions, known limitations, member contributions, and video link.
-- [ ] **12.02 Record the demo (≤ 10 minutes)** — Follow target pacing:
-  - `0:00–1:00` — Architecture overview
-  - `1:00–5:00` — Entra sign-in, CSV upload, DynamoDB record, S3 event/Lambda result, GA4 Realtime
-  - `5:00–9:00` — Terraform, remote state, PR plan / main deploy with OIDC, Key Vault metadata
-  - `9:00–9:45` — Actual costs, budget alerts, potential improvements (`15s` buffer)
+- [ ] **12.02 Record the demo (≤ 10 minutes)** — Follow the condensed-plan pacing:
+  - `0:00–1:00` — Architecture overview (1 min)
+  - `1:00–5:00` — Workflow: Entra sign-in, CSV upload/list/detail/download/delete, DynamoDB `PENDING`→`READY`, S3-triggered Lambda, GA4 Realtime (4 min)
+  - `5:00–9:00` — Terraform, remote state/locking, PR plan + main deploy with OIDC, Key Vault metadata (4 min)
+  - `9:00–9:45` — Actual costs and budget alerts (45 sec)
 - [ ] **12.03 Review and publish video** — Check duration (≤10 min), legibility, audio, and coverage of every criterion; ensure terminal credential output, JWTs, full keys, sensitive account IDs, and private state are hidden; upload as unlisted/shareable and test link in a signed-out browser (or with instructor permissions).
 - [ ] **12.04 Capture final evidence & submit** — Save redacted cost screenshots and test evidence; note deployment commit SHA and recording date; update `README.md` video link and contribution table; verify final commit and instructor repository access; submit per course platform instructions.
 - [ ] **12.05 Destroy application resources** — After recording: disable automatic deployment to prevent recreation; revoke AWS runtime IAM access key, delete Key Vault secret per retention policy, empty app S3 objects/versions and static/deployment blobs as needed, then review and destroy Azure app stack and AWS app stack; remove Entra registrations if dedicated and no longer needed.
