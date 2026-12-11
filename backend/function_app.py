@@ -2,105 +2,140 @@
 
 from __future__ import annotations
 
-import json
-import os
-import time
+import logging
+from collections.abc import Callable
 from typing import Any
 
 import azure.functions as func
 
+from config import Settings
+from errors import AppError, InvalidRequestError
+from identity import resolve_identity
+from serialization import dumps
+from services import datasets
+from services.aws import get_clients
+
+LOGGER = logging.getLogger(__name__)
+
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 
-KEY_VAULT_URI_ENV = "KEY_VAULT_URI"
-AWS_CREDENTIAL_NAME_ENV = "AWS_RUNTIME_SECRET_NAME"
-AWS_REGION_ENV = "AWS_REGION"
-TABLE_NAME_ENV = "DATAVAULT_TABLE_NAME"
-DEFAULT_AWS_CREDENTIAL_NAME = "aws-runtime-credentials"
-HEALTH_OWNER_ID = "healthcheck"
-CREDENTIAL_CACHE_SECONDS = 300
-
-_credential_cache: tuple[float, dict[str, str]] | None = None
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 50
 
 
-def _required_env(name: str) -> str:
-    value = os.environ.get(name, "").strip()
+def get_settings() -> Settings:
+    return Settings.from_env()
+
+
+def _json(payload: Any, status_code: int = 200) -> func.HttpResponse:
+    return func.HttpResponse(
+        body=dumps(payload),
+        status_code=status_code,
+        mimetype="application/json",
+    )
+
+
+def _handle(action: Callable[[], func.HttpResponse]) -> func.HttpResponse:
+    try:
+        return action()
+    except AppError as exc:
+        return _json({"error": exc.code, "message": exc.message}, exc.status_code)
+    except Exception:
+        LOGGER.exception("Unhandled backend error")
+        return _json(
+            {"error": "internal_error", "message": "An unexpected error occurred."},
+            500,
+        )
+
+
+def _dataset_id(req: func.HttpRequest) -> str:
+    value = (req.route_params or {}).get("dataset_id", "").strip()
     if not value:
-        raise RuntimeError(f"Missing required environment variable {name}.")
+        raise InvalidRequestError("Dataset identifier is required.")
     return value
 
 
-def _aws_credentials() -> dict[str, str]:
-    """Fetch the restricted AWS key pair from Key Vault via managed identity, cached briefly."""
-    global _credential_cache
-
-    now = time.monotonic()
-    if _credential_cache is not None and now - _credential_cache[0] < CREDENTIAL_CACHE_SECONDS:
-        return _credential_cache[1]
-
-    from azure.identity import ManagedIdentityCredential
-    from azure.keyvault.secrets import SecretClient
-
-    client_id = os.environ.get("AZURE_CLIENT_ID") or None
-    credential = ManagedIdentityCredential(client_id=client_id)
-    client = SecretClient(vault_url=_required_env(KEY_VAULT_URI_ENV), credential=credential)
-    secret_name = os.environ.get(AWS_CREDENTIAL_NAME_ENV, DEFAULT_AWS_CREDENTIAL_NAME)
-    payload: Any = json.loads(client.get_secret(secret_name).value or "{}")
-
-    credentials = {
-        "aws_access_key_id": payload["AccessKeyId"],
-        "aws_secret_access_key": payload["SecretAccessKey"],
-    }
-    _credential_cache = (now, credentials)
-    return credentials
+def _read_upload(req: func.HttpRequest) -> tuple[str, bytes]:
+    files = getattr(req, "files", None)
+    if not files:
+        raise InvalidRequestError("A multipart form field named 'file' is required.")
+    upload = files.get("file")
+    if upload is None:
+        raise InvalidRequestError("A multipart form field named 'file' is required.")
+    return getattr(upload, "filename", "") or "", upload.read()
 
 
-def _query_health_record(credentials: dict[str, str]) -> None:
-    """Run a permitted, non-destructive owner-scoped query against the dataset table."""
-    import boto3
-
-    client = boto3.client(
-        "dynamodb",
-        region_name=os.environ.get(AWS_REGION_ENV, "eu-north-1"),
-        **credentials,
-    )
-    client.query(
-        TableName=_required_env(TABLE_NAME_ENV),
-        KeyConditionExpression="owner_id = :owner",
-        ExpressionAttributeValues={":owner": {"S": HEALTH_OWNER_ID}},
-        Limit=1,
-    )
+def _parse_limit(params: dict[str, str] | None) -> int:
+    raw = (params or {}).get("limit")
+    if raw is None or raw == "":
+        return DEFAULT_PAGE_SIZE
+    try:
+        value = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise InvalidRequestError("Limit must be an integer.") from exc
+    if value < 1 or value > MAX_PAGE_SIZE:
+        raise InvalidRequestError(f"Limit must be between 1 and {MAX_PAGE_SIZE}.")
+    return value
 
 
 @app.route(route="health", methods=["GET"])
 def health(req: func.HttpRequest) -> func.HttpResponse:
-    """Liveness check; `?deep=1` also verifies Key Vault and AWS access without exposing values."""
-    deep = (req.params.get("deep") or "").strip().lower() in {"1", "true", "yes"}
-    payload: dict[str, Any] = {"status": "ok", "service": "datavault-api"}
-    status_code = 200
+    del req
+    return _json({"status": "ok", "service": "datavault-api"})
 
-    if deep:
-        checks: dict[str, str] = {}
-        credentials: dict[str, str] | None = None
-        try:
-            credentials = _aws_credentials()
-            checks["keyVault"] = "ok"
-        except Exception:
-            checks["keyVault"] = "error"
 
-        if credentials is not None:
-            try:
-                _query_health_record(credentials)
-                checks["aws"] = "ok"
-            except Exception:
-                checks["aws"] = "error"
+@app.route(route="datasets", methods=["GET", "POST"])
+def datasets_route(req: func.HttpRequest) -> func.HttpResponse:
+    return _handle(lambda: _datasets(req))
 
-        payload["checks"] = checks
-        if any(value != "ok" for value in checks.values()):
-            payload["status"] = "degraded"
-            status_code = 503
 
-    return func.HttpResponse(
-        body=json.dumps(payload),
-        status_code=status_code,
-        mimetype="application/json",
+def _datasets(req: func.HttpRequest) -> func.HttpResponse:
+    identity = resolve_identity(req)
+    settings = get_settings()
+
+    if req.method == "POST":
+        filename, content = _read_upload(req)
+        table, s3 = get_clients(settings)
+        result = datasets.upload_dataset(settings, identity, filename, content, table, s3)
+        return _json(result, 202)
+
+    table, _ = get_clients(settings)
+    result = datasets.list_datasets(
+        settings,
+        identity,
+        table,
+        _parse_limit(req.params),
+        (req.params or {}).get("next_token"),
     )
+    return _json(result)
+
+
+@app.route(route="datasets/{dataset_id}", methods=["GET", "DELETE"])
+def dataset_detail_route(req: func.HttpRequest) -> func.HttpResponse:
+    return _handle(lambda: _dataset_detail(req))
+
+
+def _dataset_detail(req: func.HttpRequest) -> func.HttpResponse:
+    identity = resolve_identity(req)
+    settings = get_settings()
+    dataset_id = _dataset_id(req)
+    table, s3 = get_clients(settings)
+
+    if req.method == "DELETE":
+        datasets.delete_dataset(settings, identity, dataset_id, table, s3)
+        return func.HttpResponse(status_code=204)
+
+    return _json(datasets.get_dataset(settings, identity, dataset_id, table))
+
+
+@app.route(route="datasets/{dataset_id}/download", methods=["GET"])
+def dataset_download_route(req: func.HttpRequest) -> func.HttpResponse:
+    return _handle(lambda: _dataset_download(req))
+
+
+def _dataset_download(req: func.HttpRequest) -> func.HttpResponse:
+    identity = resolve_identity(req)
+    settings = get_settings()
+    dataset_id = _dataset_id(req)
+    table, s3 = get_clients(settings)
+    return _json(datasets.create_download_url(settings, identity, dataset_id, table, s3))
