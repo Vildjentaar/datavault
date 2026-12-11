@@ -45,6 +45,37 @@ GA4 is configured manually because no Google Analytics access exists in the agen
 
 Only `file_type` and a coarse `size_bucket` are sent; filenames, dataset/owner IDs, emails, tokens, URLs, CSV contents and profiles are never sent.
 
+## Operations
+
+### Deploy application changes
+1. Branch, commit and open a PR. `pull-request.yml` runs Python/frontend tests, lint/format/typecheck/build, Gitleaks, Terraform validation and both cloud plans (trusted same-repo PRs only).
+2. Merge to `main`. `deploy.yml` applies the AWS stack, applies Azure, deploys the Function package and frontend, and smoke-tests the website, health endpoint and unauthenticated `401`.
+
+### Redeploy the frontend after GA4 setup
+Set repository variable `VITE_GA_MEASUREMENT_ID`, then run `gh workflow run deploy.yml` (or merge any change). The public measurement ID is injected at build time.
+
+### Roll back a defective commit
+Run `git revert <sha>` on a branch, open a PR and merge after checks; the same pipeline redeploys. Do not rewrite Terraform state manually.
+
+### Manual destroy after submission
+Disable the deploy workflow, revoke the AWS runtime access key, empty the S3/static/Function storage, then run reviewed `terraform plan -destroy` / `terraform apply -destroy` for `infra/azure` and `infra/aws`. Remove bootstrap and identity resources last, and check both billing dashboards for residual charges. There is intentionally no destroy workflow.
+
+### Manual exceptions
+- AWS runtime access-key issuance and Key Vault insertion (CI explicitly denies `iam:CreateAccessKey`).
+- Local operator application of `infra/identity/` (Microsoft Graph permissions are not granted to CI).
+- Operator `Key Vault Secrets Officer` assignment (CI is ABAC-limited to `Key Vault Secrets User`).
+- GA4 property and web-stream creation (pending operator; no Google Analytics access here).
+
+### Reproducibility
+Lockfiles: `frontend/package-lock.json`, `infra/*/.terraform.lock.hcl`, `requirements-dev.txt` and `backend/requirements.txt`. Configuration examples: `frontend/.env.example`, `backend/local.settings.json.example` and `infra/*/backend.hcl.example`.
+
+## Deployment Evidence
+
+- PR checks + both cloud plans: [run 48851846676](https://github.com/Vildjentaar/datavault/actions/runs/48851846676)
+- Main OIDC deploy (Function, frontend, smoke tests): [run 48871024502](https://github.com/Vildjentaar/datavault/actions/runs/48871024502) (commit `2a5c432`)
+- AWS data-layer/Lambda deployment: [run 48800521441](https://github.com/Vildjentaar/datavault/actions/runs/48800521441)
+- Negative OIDC trust test (non-`main` branch rejected by AWS and Azure): [run 48795666800](https://github.com/Vildjentaar/datavault/actions/runs/48795666800)
+
 ## Repository Layout
 
 ```text
