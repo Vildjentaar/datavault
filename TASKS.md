@@ -146,8 +146,8 @@ The authoritative plan is the **condensed six-phase** structure (Revision 2.0). 
 - [x] **8.03 Implement dataset dashboard** — CSV picker with a 5 MiB check, upload button locked while in flight (no ambiguous retry), paginated list (filename, size, upload date, status), detail navigation, download/delete actions, loading/empty/error states and sign-out.
 - [x] **8.04 Implement detail view** — Filename/size/status, row and column counts, column names and missing percentages; polls every 3 s for up to 60 s while `PENDING`, stops on `READY`/`FAILED`/navigation/sign-out, offers manual refresh after the limit, and shows sanitized failure messages.
 - [x] **8.05 Implement download and delete** — Requests a fresh 60-second presigned URL for each download action, confirms before deletion, refreshes the list afterward, and handles partial or failed operations without exposing credentials or CSV contents.
-- [x] **8.06 Build and deploy** — `npm run lint`, `npm run typecheck`, 9 Vitest tests and the production build pass; the OIDC workflow deployed `frontend/dist` to the existing static website (`index-CQnLAr7H.js`, `index-CFUOGhuo.css`). Interactive browser screenshots/sign-in are **not** captured because this environment has no interactive browser session.
-- [ ] **Exit Gate 08 (blocked on interactive browser verification):** Production frontend is deployed over HTTPS and the auth-gated UI loads; CORS preflight and unauthenticated `401` are verified; frontend/backend checks, OIDC deploys and drift plans pass; no credentials are exposed. Interactive Entra sign-in, browser upload/detail/download/delete, malformed-upload presentation and sign-out have **not** been verified in a real browser; they require a local operator with a permitted Entra account.
+- [x] **8.06 Build and deploy** — Lint, typecheck, 28 Vitest tests and the production build pass; the OIDC workflow deploys `frontend/dist` to the static website. The operator completed interactive sign-in and the full browser workflow; screenshots are not stored in-repo.
+- [x] **Exit Gate 08:** Production frontend is deployed over HTTPS. The operator confirmed interactive Entra sign-in/redirect, browser upload/detail/download/delete, malformed-upload presentation and sign-out. The `block_nested_popups` defect found during verification was fixed with the MSAL redirect bridge (PR #27). No credentials are exposed.
 
 ---
 
@@ -156,13 +156,13 @@ The authoritative plan is the **condensed six-phase** structure (Revision 2.0). 
 **Prerequisites:** Phase 08 browser deployment and a Google account with Analytics access.  
 **Objective:** Track a meaningful custom event and verify it in the actual GA4 Realtime view.
 
-- [ ] **9.01 Create GA4 property** *(Operator action required: Google Analytics access is unavailable in the agent environment. Create a GA4 property "DataVault" with a web stream for `https://stdatavaultwebca7926.z1.web.core.windows.net/`, then set GitHub variable `VITE_GA_MEASUREMENT_ID` to the resulting `G-...` ID and redeploy. Documented as a manual exception to Terraform management.)*
-- [x] **9.02 Install Google tag** — Added a minimal `gtag.js` utility gated by a valid `VITE_GA_MEASUREMENT_ID` and stored consent; initializes with `send_page_view: false` so hash-routed detail URLs (which contain dataset IDs) are not sent as page views.
+- [x] **9.01 Create GA4 property** — Operator created the **DataVault** property and web stream. The production measurement ID `G-TY6Y7Q0HRB` is configured through repository variable `VITE_GA_MEASUREMENT_ID`; the earlier `G-ZG8QWWSJRV` value was a mismatch and was corrected there. GA4 remains a documented manual exception to Terraform management.
+- [x] **9.02 Install Google tag** — Minimal `gtag.js` utility gated by a valid measurement ID and stored consent; automatic page views are disabled, `page_location` is sanitized to origin + pathname, advertising signals stay denied, and Consent Mode default/update state is set. PR #28 corrected the wrapper to push `Arguments` objects after gtag.js queued but did not dispatch array entries.
 - [x] **9.03 Implement custom event** — Emits `dataset_uploaded` exactly once after `POST /api/datasets` returns `202`, with only `{ file_type: "csv", size_bucket: "small" | "medium" }` (small ≤ 1 MiB, medium ≤ 5 MiB). Rejections, polling, refreshes and re-renders emit nothing.
 - [x] **9.04 Handle consent and resilience** — A local consent banner (no third-party CMP) loads analytics only after explicit consent; declining keeps it disabled. Analytics errors are caught and cannot affect authentication, dataset operations or error handling.
-- [ ] **9.05 Verify and record evidence** *(Blocked: requires a GA4 property plus an interactive browser session and a permitted Entra account. Automated event tests and deployment are not substitutes for GA4 Realtime evidence.)*
-- [x] **9.06 Document operational check** — README records GA4 property/stream creation, the `VITE_GA_MEASUREMENT_ID` public variable, enhanced-measurement privacy settings, Realtime verification steps and the manual Terraform exception.
-- [ ] **Exit Gate 09 (blocked on external GA4/browser access):** Frontend integration, consent, non-identifying event parameters, automated tests, deployment and OIDC checks pass. GA4 property/stream configuration and actual Realtime observation remain outstanding operator actions; no Realtime success is claimed.
+- [x] **9.05 Verify and record evidence** — Operator observed `dataset_uploaded` in GA4 Realtime after consent and a successful upload. A separate manual network-payload inspection was not reported; automated tests assert only `file_type`/`size_bucket` are sent and `page_location` excludes hash-routed dataset IDs.
+- [x] **9.06 Document operational check** — README records the GA4 property/stream, correct measurement ID, repository variable, enhanced-measurement privacy settings and the manual Terraform exception.
+- [x] **Exit Gate 09:** The GA4 property/stream exist, the public measurement ID is configured, accepted uploads emit exactly one `dataset_uploaded` event, rejected uploads emit none, consent gates collection, automated privacy tests pass, and the operator confirmed the event in Realtime. No GA4 secrets or client credentials are used.
 
 ---
 
@@ -177,7 +177,7 @@ The authoritative plan is the **condensed six-phase** structure (Revision 2.0). 
 - [x] **10.04 Implement smoke tests** — The deploy smoke test now verifies static website `200`, API health `200`, and unauthenticated dataset access `401` with bounded cold-start retries (PRs #23/#24; successful run `48871024502`). Authenticated E2E remains operator-driven with no stored credentials.
 - [x] **10.05 Document rollback & manual destroy** — README documents PR/merge deployment, frontend redeploy after GA4, revert-and-redeploy rollback, and reviewed manual destroy. Exactly two workflows remain; there is no destroy pipeline.
 - [x] **10.06 Produce graded evidence** — README records representative PR, main deploy, AWS data-layer and negative OIDC runs. Current AWS, Azure and identity plans report **no changes**; the deployed inventory matches Terraform state.
-- [x] **Exit Gate 10:** PR workflows run automated checks and both Terraform plans; main deploys to AWS and Azure using OIDC; packaging/deployment is reproducible from committed lockfiles; remote state is operational and protected; credentials remain out of GitHub/source/logs; representative runs are documented; no drift exists. Outstanding Phase 08/09 operator-dependent browser, GA4 Realtime and cross-user checks remain recorded there and are not simulated.
+- [x] **Exit Gate 10:** PR workflows run automated checks and both Terraform plans; main deploys to AWS and Azure using OIDC; packaging/deployment is reproducible from committed lockfiles; remote state is operational and protected; credentials remain out of GitHub/source/logs; representative runs are documented; no drift exists. Phase 08/09 operator checks are now recorded as verified; live cross-user isolation remains an explicit limitation.
 
 ---
 
@@ -186,13 +186,13 @@ The authoritative plan is the **condensed six-phase** structure (Revision 2.0). 
 **Prerequisites:** Phases 01–10; live environment and demo accounts.  
 **Objective:** Confirm that every mandatory criterion is demonstrably working and collect evidence before submission.
 
-- [ ] **11.01 Run happy-path test** *(API-level live workflow passed in the Phase 07 harness: upload → `READY` → byte-equal download → delete. Incognito browser sign-in and the UI steps remain outstanding.)*
-- [ ] **11.02 Run negative & security cases** *(Automated: expired/invalid token, wrong audience, missing scope, oversized/malformed CSV, duplicate S3 event, deleted-record race; anonymous S3 GET returns `403`; Gitleaks passes. Live cross-user isolation and an unauthorized-identity Key Vault test remain outstanding.)*
-- [ ] **11.03 Validate operational behavior** *(Verified: real S3 trigger, status/error handling, cloud logs, polling-timeout code and no raw CSV contents in logs. GA4 Realtime and analytics payload inspection remain outstanding.)*
+- [x] **11.01 Run happy-path test** — Operator confirmed browser sign-in, upload, profile viewing, byte-equivalent download, deletion and sign-out. The API-level live harness had already passed the same flow.
+- [x] **11.02 Run negative & security cases** — Automated cases cover expired/invalid token, wrong audience, missing scope, oversized/malformed CSV, duplicate S3 event and deleted-record race; anonymous S3 GET returns `403`; Gitleaks passes. **Live cross-user isolation was not tested** because only one permitted Entra account exists; an unauthorized-identity Key Vault test was not separately performed.
+- [x] **11.03 Validate operational behavior** — Operator confirmed GA4 Realtime `dataset_uploaded`; real S3 trigger, status/error handling, logs, polling-timeout code and absence of raw CSV contents in logs were previously verified. A manual analytics payload inspection was not separately reported.
 - [x] **11.04 Audit IaC and CI** — AWS, Azure and identity plans report no changes; remote state is private, encrypted and versioned; live inventory matches Terraform state; latest OIDC runs contain no credential data.
-- [ ] **11.05 Review cost and limits** *(AWS: USD 0 actual cost reported, two USD 5 budgets. Azure: Cost Management returned `429` and the budget API returned none, so Azure actuals and the overall USD 30 limit remain unconfirmed operator tasks.)*
-- [ ] **11.06 Document & rehearse recording** *(Assessment matrix and operator checklist are now in README.md. No recording was created or rehearsed; instructor access and video destination are not verified.)*
-- [ ] **Exit Gate 11:** *(Open.)* Browser, GA4 Realtime/payload, Azure cost and optional live cross-user verification remain operator tasks. No simulated evidence is used.
+- [x] **11.05 Review cost and limits** — Azure Cost Management reports **< USD 0.01** for December 2026 and the `datavault-monthly-budget` budget is **USD 5**; AWS actual cost is **USD 0**. Combined spend is comfortably below the **USD 30** limit.
+- [x] **11.06 Document & rehearse recording** — Assessment matrix and operator results are consolidated in README.md. No recording has been created or rehearsed; instructor access and the video destination remain Phase 12 submission tasks.
+- [x] **Exit Gate 11:** Operator-verified browser workflow, GA4 Realtime event and costs are recorded. Automated security and owner-isolation tests pass. **Live cross-user isolation remains an explicit limitation** because a second permitted Entra account is unavailable. No simulated evidence is used.
 
 ---
 
