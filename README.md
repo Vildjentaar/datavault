@@ -7,7 +7,13 @@ Multi-cloud dataset management application built on **Azure** (React SPA static 
 Initialized from [DataVault_Cloud_Computing_Implementation_Plan.pdf](./DataVault_Cloud_Computing_Implementation_Plan.pdf).  
 Progress is tracked against the authoritative [condensed six-phase plan](./DataVault_Implementation_Plan_Condensed.pdf) (Revision 2.0) in [TASKS.md](./TASKS.md), with the detailed 12-phase checklist as its decomposition.
 
-Phase 03 (remote state + GitHub OIDC) is complete. Phase 04 (AWS data layer) is deployed and verified: private S3 uploads, DynamoDB metadata, and the S3-triggered Lambda CSV profiler. Phase 05 (Azure application infrastructure) is deployed: static website hosting, a Flex Consumption Python API with a user-assigned managed identity, and an RBAC Key Vault. The AWS runtime credential lives only in Key Vault. Phase 06 (backend REST API) is implemented: dataset upload/list/detail/download/delete with owner-scoped storage operations, a centralized identity boundary, and unit plus live integration coverage. Phase 07 (Microsoft Entra ID authentication) is deployed: the API validates real user access tokens and derives ownership only from `tid:oid`; the hosted MSAL interface at `https://stdatavaultwebca7926.z1.web.core.windows.net/` supports sign-in, API token acquisition and sign-out. Phase 08 (frontend) is deployed: login, dataset dashboard and detail views with upload, pagination, polling, download and delete. Interactive browser sign-in verification is pending a local operator. Phase 09 (GA4 analytics) is implemented in the frontend: consented `gtag.js` integration emits `dataset_uploaded` once after an accepted upload; GA4 property/stream creation and Realtime verification remain operator actions.
+Phases 01–11 are complete. The deployed system is operator-verified: interactive Microsoft Entra sign-in and redirect, browser CSV upload and profiling, download with byte-equivalence, deletion, malformed-CSV failure handling, sign-out, and the GA4 `dataset_uploaded` event in Realtime all pass. Live cross-user isolation remains unverified because only one permitted Entra account is available. The final demonstration recording and Phase 12 submission/teardown are outstanding.
+
+### Defects resolved during operator verification
+
+- **MSAL `block_nested_popups`** — the popup redirect URI loaded the full React app instead of an inert redirect bridge. Fixed by adding the MSAL v5 bridge page and updating SPA redirect URIs (PR #27, deploy `48887382295`).
+- **GA4 events queued but not sent** — the wrapper pushed ordinary arrays into `dataLayer`, while gtag.js dispatches only `Arguments` objects. Fixed by using the documented wrapper and adding Consent Mode state (PR #28, deploy `48897197730`).
+- **GA4 measurement ID mismatch** — the repository variable initially held `G-ZG8QWWSJRV`; it was corrected to the production value `G-TY6Y7Q0HRB`, after which the Realtime event was observed.
 
 ### Runtime credential (operator task)
 
@@ -20,28 +26,28 @@ The Function App reads `aws-runtime-credentials` from Key Vault through its mana
 ### Microsoft Entra configuration (public values only)
 
 - API registration `datavault-api` (`297c449a-23d0-4a92-a2f0-9297a17e246c`), scope `api://297c449a-23d0-4a92-a2f0-9297a17e246c/access_as_user`.
-- SPA registration `datavault-spa` (`e6aafbb2-c2e3-4093-83ad-840200ad5723`), redirect URIs `https://stdatavaultwebca7926.z1.web.core.windows.net/` and `http://localhost:5173/`.
-- Frontend build variables: `VITE_API_BASE_URL`, `VITE_TENANT_ID`, `VITE_SPA_CLIENT_ID`, `VITE_API_SCOPE`.
+- SPA registration `datavault-spa` (`e6aafbb2-c2e3-4093-83ad-840200ad5723`), redirect URIs `https://stdatavaultwebca7926.z1.web.core.windows.net/redirect.html` and `http://localhost:5173/redirect.html`.
+- Frontend build variables: `VITE_API_BASE_URL`, `VITE_TENANT_ID`, `VITE_SPA_CLIENT_ID`, `VITE_API_SCOPE`, `VITE_GA_MEASUREMENT_ID`.
 - The `infra/identity/` stack is applied by an authorized operator with remote state; neither registration has a client secret.
 
-### Browser verification (local operator)
+### Browser verification (operator-confirmed)
 
-Open `https://stdatavaultwebca7926.z1.web.core.windows.net/` in a private window and sign in with a permitted Entra account. Then:
+The operator completed the workflow at `https://stdatavaultwebca7926.z1.web.core.windows.net/`:
 
-1. Upload `tests/fixtures/valid_demo.csv`; wait for `READY` (3 rows, 3 columns; `age`/`gpa` 33.33%, `department` 0%).
-2. Download the dataset and compare bytes with the original (for example `certutil -hashfile <file> SHA256`).
-3. Delete the dataset and confirm it disappears from the list.
-4. Upload `tests/fixtures/malformed.csv` and confirm a `FAILED` status with a sanitized message.
-5. Sign out and confirm the dashboard is no longer shown.
+- Entra sign-in and automatic redirect: **pass**
+- Upload and profile view, download byte-equivalence, deletion, malformed-CSV `FAILED` presentation and sign-out: **pass**
+- GA4 Realtime `dataset_uploaded`: **pass** with `G-TY6Y7Q0HRB`
+- Live cross-user isolation: **not tested** (single permitted Entra account)
 
-### Google Analytics 4 (operator setup)
+The re-verification procedure remains: sign in, upload `tests/fixtures/valid_demo.csv`, expect `READY` with 3 rows / 3 columns and `age`/`gpa` 33.33%, `department` 0%; download and compare bytes; delete; upload `tests/fixtures/malformed.csv` and expect `FAILED`; sign out.
 
-GA4 is configured manually because no Google Analytics access exists in the agent environment:
+### Google Analytics 4 (manual management)
 
-1. Create a GA4 property named **DataVault** and a web data stream for `https://stdatavaultwebca7926.z1.web.core.windows.net/`.
-2. Set GitHub variable `VITE_GA_MEASUREMENT_ID` to the `G-...` measurement ID and rerun the deploy workflow.
-3. In the stream settings, disable **Enhanced measurement** (especially page changes), because hash-routed dataset detail URLs contain dataset identifiers. The app also sets `send_page_view: false`.
-4. In a private window, sign in, choose **Allow analytics**, and upload `tests/fixtures/valid_demo.csv`; confirm `dataset_uploaded` in GA4 Realtime. A rejected upload must not add another event.
+GA4 is managed manually because no Terraform provider is in scope:
+
+- The **DataVault** property and web stream for the static website exist.
+- The production measurement ID is `G-TY6Y7Q0HRB`, configured through repository variable `VITE_GA_MEASUREMENT_ID`. The earlier `G-ZG8QWWSJRV` value was a mismatch and was corrected there.
+- Enhanced measurement is disabled (especially page changes), because hash-routed detail URLs contain dataset identifiers. The app also sets `send_page_view: false`, sanitizes `page_location` to origin + pathname, and keeps advertising signals denied.
 
 Only `file_type` and a coarse `size_bucket` are sent; filenames, dataset/owner IDs, emails, tokens, URLs, CSV contents and profiles are never sent.
 
@@ -64,7 +70,7 @@ Disable the deploy workflow, revoke the AWS runtime access key, empty the S3/sta
 - AWS runtime access-key issuance and Key Vault insertion (CI explicitly denies `iam:CreateAccessKey`).
 - Local operator application of `infra/identity/` (Microsoft Graph permissions are not granted to CI).
 - Operator `Key Vault Secrets Officer` assignment (CI is ABAC-limited to `Key Vault Secrets User`).
-- GA4 property and web-stream creation (pending operator; no Google Analytics access here).
+- GA4 property and web-stream creation (managed manually outside Terraform).
 
 ### Reproducibility
 Lockfiles: `frontend/package-lock.json`, `infra/*/.terraform.lock.hcl`, `requirements-dev.txt` and `backend/requirements.txt`. Configuration examples: `frontend/.env.example`, `backend/local.settings.json.example` and `infra/*/backend.hcl.example`.
@@ -81,44 +87,56 @@ Lockfiles: `frontend/package-lock.json`, `infra/*/.terraform.lock.hcl`, `require
 | # | Component | Implementation | Verification | Evidence |
 | :-- | :--- | :--- | :--- | :--- |
 | 1 | Multi-cloud integration | Azure Functions API + AWS S3/DynamoDB/Lambda | **Live** | Phase 06 live harness; Phase 07 token workflow; TASKS 6.06/7.06 |
-| 2 | Web frontend | React/Vite/MSAL hash views | **Partial** | HTTPS site `200`; interactive browser workflow outstanding (Phase 08 gate) |
-| 3 | Backend API | Five dataset endpoints + health | **Automated + live (API)** | 48 Python tests; live authenticated upload/list/detail/download/delete; browser UI outstanding |
-| 4 | Database | DynamoDB `owner_id`/`dataset_id` | **Live** | `PENDING` → `READY`/`FAILED`, download and deletion verified in Phases 04–07 |
+| 2 | Web frontend | React/Vite/MSAL hash views | **Verified** | Operator confirmed sign-in/redirect, upload/profile, download, delete, malformed handling and sign-out |
+| 3 | Backend API | Five dataset endpoints + health | **Verified** | 48 Python tests; complete browser workflow operator-confirmed |
+| 4 | Database | DynamoDB `owner_id`/`dataset_id` | **Live** | `PENDING` → `READY`/`FAILED`, download and deletion verified |
 | 5 | Event processing | S3 `ObjectCreated` → Lambda conditional update | **Live** | Real S3 upload invoked Lambda; duplicate/post-delete events safe |
 | 6 | Private object storage | S3 Block Public Access 4/4, SSE-S3, TLS-only | **Live** | Anonymous GET `403`; bucket configuration inspected |
-| 7 | Secrets management | Key Vault RBAC + Function managed identity | **Live** | Deep health returned `keyVault: ok` / `aws: ok`; no key material in state or GitHub |
-| 8 | Authentication & authorization | Entra JWT validation, `tid:oid` ownership | **Partial** | 12 token-validation tests + live single-user token; live cross-user isolation outstanding |
-| 9 | GA4 analytics | Consented `gtag.js`, `dataset_uploaded` | **Partial** | 20 frontend tests; property/Realtime evidence outstanding (Phase 09 gate) |
+| 7 | Secrets management | Key Vault RBAC + Function managed identity | **Live** | Cross-cloud health passed; no key material in state or GitHub |
+| 8 | Authentication & authorization | Entra JWT validation, `tid:oid` ownership | **Verified (single user)** | Operator sign-in passed; 12 token tests; live cross-user isolation not tested (single account) |
+| 9 | GA4 analytics | Consented `gtag.js`, `dataset_uploaded` | **Verified** | Realtime event observed with `G-TY6Y7Q0HRB`; 28 frontend tests |
 | 10 | Terraform + remote state | S3/Azure Blob backends; app and identity stacks | **Live** | AWS, Azure and identity plans report no changes; state private/encrypted/versioned |
 | 11 | GitHub Actions + OIDC | Two workflows: PR plans, main deploy | **Live** | Runs 48851846676, 48871024502; negative OIDC run 48795666800 |
 
-**Cost and submission:** AWS Cost Explorer reports USD 0 actual cost with two USD 5 budgets. Azure subscription cost could not be read (Cost Management returned `429`), and no Azure budget was returned by the API, so Azure actuals must be checked by the operator. The USD 30 limit is therefore **not yet confirmed** for Azure.
+**Cost:** Azure Cost Management reports **< USD 0.01** total expenditure for December 2026, with the `datavault-monthly-budget` budget at **USD 5**. AWS actual expenditure was **USD 0**. Combined reported spend is comfortably below the **USD 30** assignment limit.
 
-## Operator Verification Checklist
+## Operator Verification Results
 
-Complete this in a private browser window unless noted.
+Completed by the operator at the deployed site:
 
-1. **GA4 setup:** Create the **DataVault** property and a web stream for `https://stdatavaultwebca7926.z1.web.core.windows.net/`. Disable Enhanced Measurement (especially page changes). Set repository variable `VITE_GA_MEASUREMENT_ID=G-...` and run `gh workflow run deploy.yml`.
-2. **Interactive sign-in:** Open the site and sign in with a permitted Entra account, granting consent if prompted. *Accept:* the dashboard appears; after sign-out it is no longer accessible.
-3. **Valid upload:** Upload `tests/fixtures/valid_demo.csv`. *Accept:* the dataset appears and the detail view becomes `READY` with **3 rows, 3 columns**, `age` **33.33%**, `department` **0%**, `gpa` **33.33%** missing.
-4. **Download:** Click Download. *Accept:* the saved file is byte-identical to the fixture (`certutil -hashfile <file> SHA256` or `fc /b`).
-5. **Delete:** Confirm deletion. *Accept:* the record disappears from the list and its detail is no longer available.
-6. **Invalid uploads:** Upload `tests/fixtures/malformed.csv`. *Accept:* the detail shows `FAILED` with a sanitized message. Synchronous rejects (empty file, >5 MiB, >100 columns, >100,000 rows) show an API error and create no dataset.
-7. **GA4 consent + Realtime:** Choose **Allow analytics**, upload another valid CSV, and open GA4 Realtime. *Accept:* exactly one `dataset_uploaded` event with `file_type=csv` and a coarse `size_bucket`. Reject an upload and confirm no additional success event.
-8. **Payload inspection:** In DevTools → Network, inspect the Google Analytics request parameters. *Accept:* no filename, dataset/owner ID, email, bearer token, presigned URL, CSV content or profile. Specifically confirm automatically populated `page_location` (and any `dl`/`dp`) does **not** contain `#/datasets/<id>`; if it does, sanitize the GA4 page location before sign-off.
-9. **Cross-user isolation (if a second permitted account exists):** Keep user A's dataset. Sign in as user B and attempt detail, download and delete. *Accept:* all return `404`. Then sign back in as A and clean up. If no second account exists, record the limitation.
-10. **Cost:** Review Azure Cost Management and AWS Billing/Cost Explorer, including credits and forecast. *Accept:* actual plus projected spend stays below USD 30 and both USD 5 budget alerts are active. Record figures and screenshots.
+| Check | Result |
+| :--- | :--- |
+| Entra sign-in + automatic redirect | **Pass** |
+| Upload + profile viewing | **Pass** |
+| Download byte-equivalence | **Pass** |
+| Deletion | **Pass** |
+| Malformed CSV → `FAILED` presentation | **Pass** |
+| Sign-out removes dashboard access | **Pass** |
+| GA4 Realtime `dataset_uploaded` | **Pass** (`G-TY6Y7Q0HRB`) |
+| Azure cost / budget | **< USD 0.01** (Dec 2026); budget **USD 5** |
+| AWS cost | **USD 0** actual |
+| Live cross-user isolation | **Not tested** — single permitted account |
+
+Notes:
+
+- The GA4 measurement ID was initially wrong (`G-ZG8QWWSJRV`); repository variable `VITE_GA_MEASUREMENT_ID` now holds `G-TY6Y7Q0HRB`.
+- A manual analytics network-payload inspection was not separately reported. Automated tests assert that only `file_type` and `size_bucket` are sent and that `page_location` excludes hash-routed dataset IDs.
+- Cross-user isolation remains covered by automated owner-isolation tests only.
 
 ## Submission Readiness
 
-The README contains the architecture, deployment and configuration instructions, assessment evidence, manual exceptions and known limitations. Remaining blockers to recording the final demonstration are:
+Completed: architecture, deployment/configuration instructions, assessment matrix, evidence links, manual exceptions, limitations and cost figures.
 
-- Interactive browser sign-in and the full browser dataset workflow.
-- GA4 property/stream configuration and Realtime evidence, including payload inspection for identifying fields.
-- Azure actual-cost evidence (and confirmation of the Azure budget).
-- Live cross-user isolation if a second permitted Entra account is available.
+Missing mandatory deliverables / outstanding actions:
 
-No recording was created and no resources were destroyed in this phase.
+- Final demonstration recording (≤10 minutes) and a public video link in the README.
+- Instructor repository access and video destination confirmation.
+- Member contributions section, if required by the assignment (no contribution data was invented).
+- Redacted GA4 Realtime/browser evidence artifacts, if the rubric requires them in-repo.
+- Live cross-user isolation, retained as a documented limitation pending a second permitted Entra account.
+- Phase 12 teardown after submission.
+
+No recording has been created and no resources have been destroyed.
 
 ## Repository Layout
 
